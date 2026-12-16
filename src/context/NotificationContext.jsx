@@ -1,11 +1,10 @@
-import { createContext, useContext, useEffect, useState } from "react";
-import { useSocket } from "./SocketContext";
+import { useEffect, useState } from "react";
+import { useSocket } from "./socketHooks";
+import { NotificationContext } from './notificationContext';
 import {
   getNotificationsAPI,
   markNotificationsReadAPI,
 } from "../services/allAPI";
-
-const NotificationContext = createContext();
 
 export const NotificationProvider = ({ children }) => {
   const socket = useSocket();
@@ -78,5 +77,3 @@ export const NotificationProvider = ({ children }) => {
     </NotificationContext.Provider>
   );
 };
-
-export const useNotification = () => useContext(NotificationContext);

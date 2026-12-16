@@ -1,10 +1,10 @@
-import React, { useContext, useRef, useState } from 'react'
+import React, { useContext, useState } from 'react'
 import { IoIosMore } from "react-icons/io";
-import { AiFillLike } from "react-icons/ai";
+import { AiFillLike, AiOutlineLike } from "react-icons/ai";
 import { BiCommentDetail } from "react-icons/bi";
 import { FaRegShareSquare } from "react-icons/fa";
 import { useEffect } from 'react';
-import { getFeedAPI, likePostAPI, reportPostAPI, unLikePostAPI } from '../../services/allAPI';
+import { addPostCommentAPI, getFeedAPI, getPostCommentsAPI, likePostAPI, reportPostAPI } from '../../services/allAPI';
 import Search from './Search';
 import Zoom from "react-medium-image-zoom";
 import "react-medium-image-zoom/dist/styles.css";
@@ -17,14 +17,17 @@ function Home() {
   //context
   const { searchKey } = useContext(shareContext)
 
-  const[postUrl,setPostUrl]= useState("")
-
-  const [likedPosts, setLikedPosts] = useState({})
-  const [postShare, setPostShare] = useState({})
-
   const [token, setToken] = useState('')
   const [userDetails, setUserDetails] = useState({})
   const [feedData, setFeedData] = useState([])
+  const [likePending, setLikePending] = useState({})
+  const [commentsOpen, setCommentsOpen] = useState({})
+  const [commentsByPost, setCommentsByPost] = useState({})
+  const [commentDrafts, setCommentDrafts] = useState({})
+  const [commentsLoading, setCommentsLoading] = useState({})
+  const [commentsSubmitting, setCommentsSubmitting] = useState({})
+  const [commentErrors, setCommentErrors] = useState({})
+  const [shareFeedback, setShareFeedback] = useState({})
 
   const [menuDrop, setMenuDrop] = useState({})
   const [openModal, setOpenModal] = useState(true);
@@ -63,60 +66,123 @@ function Home() {
 
     }
   }
-const handleLikeToggle = async (postId) => {
-  const reqHeader = {
-    Authorization: `Bearer ${token}`
-  };
+  const handleLikeToggle = async (postId) => {
+    if (likePending[postId]) return
+    setLikePending((pending) => ({ ...pending, [postId]: true }))
 
-  try {
-    const res = await likePostAPI({ postId }, reqHeader);
-
-    const { isLiked, likesCount } = res.data;
-
-    // update icon state
-    setLikedPosts(prev => ({
-      ...prev,
-      [postId]: isLiked
-    }));
-
-    // update likes count in feed
-    setFeedData(prev =>
-      prev.map(post =>
-        post._id === postId
-          ? { ...post, likes: Array(likesCount).fill("x") }
-          : post
+    try {
+      const response = await likePostAPI(
+        { postId },
+        { Authorization: `Bearer ${token}` }
       )
-    );
+      const { isLiked, likesCount } = response.data
+      const currentUserId = userDetails._id
 
-  } catch (err) {
-    console.error(err);
-  }
-};
-
-
-
-  const handleShare = (postId,title,text,imgurl,createdAt) => {
-
-    const url = `${window.location.origin}/posts/${postId}`;
-    setPostUrl(url)
-    setPostShare(prev => ({
-      ...prev,
-      [postId]: !prev[postId]
-    }))
-       navigator.share({
-        title,
-        text,createdAt,
-        url,})
+      setFeedData((posts) => posts.map((post) => {
+        if (post._id !== postId) return post
+        const likes = (post.likes || []).filter((id) => id.toString() !== currentUserId)
+        if (isLiked && currentUserId) likes.push(currentUserId)
+        return { ...post, likes, likesCount }
+      }))
+    } catch (error) {
+      console.error('Unable to update post like', error)
+    } finally {
+      setLikePending((pending) => ({ ...pending, [postId]: false }))
+    }
   }
 
-  const handleCopy = (postId) => {
+  const loadPostComments = async (postId) => {
+    if (Object.prototype.hasOwnProperty.call(commentsByPost, postId)) return
+    setCommentsLoading((loading) => ({ ...loading, [postId]: true }))
+    setCommentErrors((errors) => ({ ...errors, [postId]: '' }))
 
-    const url = `${window.location.origin}/posts/${postId}`;
-    setPostUrl(url)
-    navigator.clipboard.writeText(url);
-     alert("Link copied!");
+    try {
+      const response = await getPostCommentsAPI(postId, { Authorization: `Bearer ${token}` })
+      setCommentsByPost((comments) => ({ ...comments, [postId]: response.data.comments || [] }))
+    } catch (error) {
+      setCommentErrors((errors) => ({ ...errors, [postId]: error.response?.data?.message || 'Could not load comments.' }))
+    } finally {
+      setCommentsLoading((loading) => ({ ...loading, [postId]: false }))
+    }
   }
-  console.log(postUrl);
+
+  const toggleComments = (postId) => {
+    const shouldOpen = !commentsOpen[postId]
+    setCommentsOpen((open) => ({ ...open, [postId]: shouldOpen }))
+    if (shouldOpen) loadPostComments(postId)
+  }
+
+  const handleAddComment = async (event, postId) => {
+    event.preventDefault()
+    const text = (commentDrafts[postId] || '').trim()
+    if (!text || commentsSubmitting[postId]) return
+
+    setCommentsSubmitting((submitting) => ({ ...submitting, [postId]: true }))
+    setCommentErrors((errors) => ({ ...errors, [postId]: '' }))
+
+    try {
+      const response = await addPostCommentAPI(
+        postId,
+        { text },
+        { Authorization: `Bearer ${token}` }
+      )
+      setCommentsByPost((comments) => ({
+        ...comments,
+        [postId]: [...(comments[postId] || []), response.data.comment]
+      }))
+      setFeedData((posts) => posts.map((post) => (
+        post._id === postId
+          ? { ...post, commentsCount: response.data.commentsCount }
+          : post
+      )))
+      setCommentDrafts((drafts) => ({ ...drafts, [postId]: '' }))
+    } catch (error) {
+      setCommentErrors((errors) => ({ ...errors, [postId]: error.response?.data?.message || 'Could not post your comment.' }))
+    } finally {
+      setCommentsSubmitting((submitting) => ({ ...submitting, [postId]: false }))
+    }
+  }
+
+  const copyPostLink = async (postId) => {
+    const url = `${window.location.origin}/posts/${postId}`
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url)
+      } else {
+        const input = document.createElement('textarea')
+        input.value = url
+        input.style.position = 'fixed'
+        input.style.opacity = '0'
+        document.body.appendChild(input)
+        input.select()
+        const copied = document.execCommand('copy')
+        input.remove()
+        if (!copied) throw new Error('Clipboard unavailable')
+      }
+      setShareFeedback({ postId, message: 'Link copied' })
+    } catch {
+      setShareFeedback({ postId, message: 'Could not copy link' })
+    }
+  }
+
+  const handleShare = async (post) => {
+    const url = `${window.location.origin}/posts/${post._id}`
+    const shareData = {
+      title: post.title || `Post by ${post.userid?.username || 'LangNest'}`,
+      text: post.text,
+      url
+    }
+
+    if (navigator.share) {
+      try {
+        await navigator.share(shareData)
+        return
+      } catch (error) {
+        if (error.name === 'AbortError') return
+      }
+    }
+    await copyPostLink(post._id)
+  }
   
   //menu
   const handlemenuDrop = (postId) => {
@@ -170,14 +236,19 @@ const handleLikeToggle = async (postId) => {
 
   return (
     <div>
-      <div className='fixed top-0 z-150  ms-20'>
+      <div className='fixed inset-x-0 top-0 z-150 sm:left-64'>
         <Search />
       </div>
-      <div className='flex-block  justify-center mt-30 text-black  dark:text-white'>
-        {feedData ?
-          feedData?.map((item, index) => (
-            <div key={index} className="feature  bg-white dark:bg-[#111928BF]  w-200 mb-18"  >
-              <div className="flex justify-between px-10 mt-10">
+      <div className='mt-30 flex w-full min-w-0 flex-col items-center px-3 text-black dark:text-white sm:px-4'>
+        {feedData.map((item, index) => {
+          const likes = Array.isArray(item.likes) ? item.likes : []
+          const isLiked = Boolean(userDetails._id) && likes.some((like) => like?.toString() === userDetails._id)
+          const likeCount = item.likesCount ?? likes.length
+          const comments = commentsByPost[item._id] || []
+
+          return (
+            <div key={index} className="feature mb-18 w-full min-w-0 max-w-[800px] bg-white dark:bg-[#111928BF]">
+              <div className="mt-10 flex min-w-0 justify-between px-4 sm:px-10">
                 <div className="flex gap-5 items-center">
 
                   <img src={item.userid?.profile ? item.userid.profile : userlogo} alt="" className='w-10 h-10 rounded-full' />
@@ -281,10 +352,10 @@ const handleLikeToggle = async (postId) => {
 
 
                         <button className="block px-4 py-2 text-sm text-gray-600 dark:text-gray-300" 
-                        onClick={()=>handleShare(item._id)}
+                        onClick={()=>handleShare(item)}
                         >Share to</button>
                         <button className="block px-4 py-2 text-sm text-gray-600 dark:text-gray-300"
-                        onClick={()=>handleCopy(item._id)}>Copy link</button>
+                        onClick={()=>copyPostLink(item._id)}>Copy link</button>
                         <button
                           onClick={() => setMenuDrop(null)}
                           className="block w-full px-4 py-2 text-left text-sm text-gray-600 dark:text-gray-300"
@@ -297,52 +368,98 @@ const handleLikeToggle = async (postId) => {
                 </div>
 
               </div>
-              <div className="mt-5 px-10">
+              <div className="mt-5 break-words px-4 sm:px-10">
                 <p><span className='text-md font-semibold '>Title :  {item.title}</span></p>
                 <p className='mt-5 whitespace-pre-line'>{item.text}</p>
               </div>
-              <div className="flex gap-5 mt-5 px-5">
+              <div className="mt-5 flex flex-wrap gap-5 px-4 sm:px-5">
                 {
-                  item.imageUrl.map((url, index) => (
-                    <Zoom>
-                      <img key={index} src={url} alt="" className='w-50 ' />
+                  (item.imageUrl || []).map((url, imageIndex) => (
+                    <Zoom key={imageIndex}>
+                      <img src={url} alt="" className='w-50 max-w-full object-contain' />
                     </Zoom>
                   ))
                 }
               </div>
-              <div className="border-t border-gray-700 shadow mt-10 flex items-center justify-between  px-40 pt-3 pb-3">
-                <div className="flex gap-1 cursor-pointer">
-                <button type="button" onClick={() => handleLikeToggle(item._id)}>
-  <AiFillLike
-    className={`text-2xl transition-colors ${
-     item.likes.some((like) => like.toString() === userDetails._id) || likedPosts[item._id]? 'text-blue-500' : 'text-gray-100'
-    }`}
-  />
-</button>
-
-
-
-                  <span>{item.likes.length}</span>
-                </div>
-                <div className="flex gap-1">
-
-                  <BiCommentDetail className='text-2xl' />
-                  Comment
-                </div>
-                <div className="flex gap-1" onClick={() => handleShare(item._id,item.title,item.text,item.imageUrl,item.createdAt)}>
-                  <FaRegShareSquare className='text-2xl' />
-                  <p>Share</p>
-
-                </div>
-
-
+              <div className="mt-10 flex items-center justify-between gap-2 border-t border-gray-700 px-4 py-3 shadow sm:gap-5 sm:px-10 md:px-16">
+                <button
+                  type="button"
+                  onClick={() => handleLikeToggle(item._id)}
+                  disabled={likePending[item._id]}
+                  aria-label={`${isLiked ? 'Unlike' : 'Like'} post${likeCount ? `, ${likeCount} likes` : ''}`}
+                  aria-pressed={isLiked}
+                  className={`flex min-w-0 items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium transition-colors hover:bg-gray-100 disabled:opacity-60 dark:hover:bg-gray-800 ${isLiked ? 'text-blue-600 dark:text-blue-400' : 'text-gray-600 dark:text-gray-300'}`}
+                >
+                  {isLiked ? <AiFillLike className="text-xl" /> : <AiOutlineLike className="text-xl" />}
+                  <span>{isLiked ? 'Liked' : 'Like'}</span>
+                  {likeCount > 0 && <span className="text-xs text-gray-500 dark:text-gray-400">{likeCount}</span>}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => toggleComments(item._id)}
+                  aria-expanded={Boolean(commentsOpen[item._id])}
+                  aria-controls={`comments-${item._id}`}
+                  className="flex min-w-0 items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium text-gray-600 transition-colors hover:bg-gray-100 hover:text-accent dark:text-gray-300 dark:hover:bg-gray-800"
+                >
+                  <BiCommentDetail className="text-xl" />
+                  <span>Comment</span>
+                  {(item.commentsCount || 0) > 0 && <span className="text-xs text-gray-500 dark:text-gray-400">{item.commentsCount}</span>}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleShare(item)}
+                  className="flex min-w-0 items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium text-gray-600 transition-colors hover:bg-gray-100 hover:text-accent dark:text-gray-300 dark:hover:bg-gray-800"
+                >
+                  <FaRegShareSquare className="text-lg" />
+                  <span>Share</span>
+                </button>
               </div>
+              {shareFeedback.postId === item._id && (
+                <p role="status" className="px-5 pb-2 text-right text-xs text-gray-500 dark:text-gray-400">{shareFeedback.message}</p>
+              )}
+              {commentsOpen[item._id] && (
+                <section id={`comments-${item._id}`} className="border-t border-gray-200 px-4 py-4 dark:border-gray-700 sm:px-6">
+                  <div className="space-y-3">
+                    {commentsLoading[item._id] && <p className="text-sm text-gray-500">Loading comments...</p>}
+                    {!commentsLoading[item._id] && comments.length === 0 && !commentErrors[item._id] && (
+                      <p className="text-sm text-gray-500 dark:text-gray-400">Be the first to comment.</p>
+                    )}
+                    {comments.map((comment) => (
+                      <div key={comment._id} className="flex min-w-0 items-start gap-2.5">
+                        <img src={comment.userId?.profile || userlogo} alt="" className="h-8 w-8 shrink-0 rounded-full object-cover" />
+                        <div className="min-w-0 rounded-2xl bg-gray-100 px-3 py-2 dark:bg-gray-800">
+                          <p className="text-sm font-semibold">{comment.userId?.username || 'Learner'}</p>
+                          <p className="whitespace-pre-wrap break-words text-sm text-gray-700 dark:text-gray-200">{comment.text}</p>
+                        </div>
+                      </div>
+                    ))}
+                    {commentErrors[item._id] && <p role="alert" className="text-sm text-red-500">{commentErrors[item._id]}</p>}
+                  </div>
+                  <form onSubmit={(event) => handleAddComment(event, item._id)} className="mt-4 flex items-center gap-2">
+                    <img src={userDetails.profile || userlogo} alt="" className="h-8 w-8 shrink-0 rounded-full object-cover" />
+                    <input
+                      type="text"
+                      value={commentDrafts[item._id] || ''}
+                      onChange={(event) => setCommentDrafts((drafts) => ({ ...drafts, [item._id]: event.target.value }))}
+                      maxLength={2000}
+                      aria-label="Write a comment"
+                      placeholder="Write a comment..."
+                      className="min-w-0 flex-1 rounded-full border border-gray-200 bg-gray-50 px-4 py-2 text-sm outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/20 dark:border-gray-700 dark:bg-gray-900"
+                    />
+                    <button
+                      type="submit"
+                      disabled={!commentDrafts[item._id]?.trim() || commentsSubmitting[item._id]}
+                      className="rounded-full px-3 py-2 text-sm font-semibold text-accent transition hover:bg-accent/10 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {commentsSubmitting[item._id] ? 'Posting' : 'Post'}
+                    </button>
+                  </form>
+                </section>
+              )}
 
             </div>
-          ))
-          :
-          ''
-        }
+          )
+        })}
       </div>
     </div>
   )

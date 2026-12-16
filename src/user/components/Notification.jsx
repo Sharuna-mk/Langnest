@@ -1,5 +1,5 @@
 import React, { useEffect } from "react";
-import { useNotification } from "../../context/NotificationContext";
+import { useNotification } from "../../context/notificationHooks";
 
 function Notification() {
   const {

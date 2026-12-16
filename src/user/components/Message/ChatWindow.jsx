@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useSocket } from "../../../context/SocketContext";
+import { useSocket } from "../../../context/socketHooks";
 import MessageInput from "./MessageInput";
 import { fetchMessagesAPI, sendMessageAPI } from "../../../services/allAPI";
 

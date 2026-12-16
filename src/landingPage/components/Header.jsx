@@ -30,18 +30,16 @@ function Header() {
           <div
             className={`flex-col md:flex md:flex-row items-center w-full md:w-auto md:order-2 transition-all duration-300 ${
               nav
-                ? "absolute top-14 left-0 w-full bg-white shadow-md p-4 md:relative md:top-0 md:w-auto md:bg-transparent md:shadow-none"
+                ? "absolute top-14 left-0 w-full bg-[#010336] shadow-md p-4 md:relative md:top-0 md:w-auto md:bg-transparent md:shadow-none"
                 : "hidden md:flex gap-6"
             }`}
           >
             {/* items */}
-            <ul className
-
-="flex flex-col md:flex-row md:gap-8 gap-0">
+  			<ul className="flex flex-col gap-1 md:flex-row md:gap-8">
               <li>
                 <a
                   href="#"
-                  className="block py-2 pr-4 pl-3 text-gray-700  rounded md:bg-transparent md:text-primary-700 md:p-0 dark:text-white"
+                    className="block rounded px-3 py-2 text-white transition-colors duration-200 hover:text-[#66c2dd] focus-visible:text-[#66c2dd] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#66c2dd]/70 md:px-0 md:py-0"
                 >
                   Home
                 </a>
@@ -49,7 +47,7 @@ function Header() {
               <li>
                 <a
                 href='#features'
-                  className="block py-2 pr-4 pl-3 text-gray-700 border-b border-gray-100 hover:bg-gray-50 md:hover:bg-transparent md:border-0 md:hover:text-primary-700 md:p-0 dark:text-gray-400 md:dark:hover:text-white dark:hover:bg-gray-700 dark:hover:text-white md:dark:hover:bg-transparent dark:border-gray-700"
+                  className="block rounded px-3 py-2 text-white transition-colors duration-200 hover:text-[#66c2dd] focus-visible:text-[#66c2dd] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#66c2dd]/70 md:px-0 md:py-0"
                 >
                   Features
                 </a>
@@ -57,14 +55,14 @@ function Header() {
               <li>
                 <Link
                  to={'/about'}
-                  className="block py-2 pr-4 pl-3 text-gray-700 border-b border-gray-100 hover:bg-gray-50 md:hover:bg-transparent md:border-0 md:hover:text-primary-700 md:p-0 dark:text-gray-400 md:dark:hover:text-white dark:hover:bg-gray-700 dark:hover:text-white md:dark:hover:bg-transparent dark:border-gray-700"
+                  className="block rounded px-3 py-2 text-white transition-colors duration-200 hover:text-[#66c2dd] focus-visible:text-[#66c2dd] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#66c2dd]/70 md:px-0 md:py-0"
                 >
                   About
                 </Link>
               </li>
               <li>
                 <Link to={'/login'}
-                  className="block py-2 pr-4 pl-3 text-gray-700 border-b border-gray-100 hover:bg-gray-50 md:hover:bg-transparent md:border-0 md:hover:text-primary-700 md:p-0 dark:text-gray-400 md:dark:hover:text-white dark:hover:bg-gray-700 dark:hover:text-white md:dark:hover:bg-transparent dark:border-gray-700"
+                  className="block rounded px-3 py-2 text-white transition-colors duration-200 hover:text-[#66c2dd] focus-visible:text-[#66c2dd] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#66c2dd]/70 md:px-0 md:py-0"
                >
                   Log In
                 </Link>
@@ -81,7 +79,7 @@ function Header() {
           <div className="md:hidden flex items-center">
             <button
               type="button"
-              className="inline-flex items-center p-2 ml-1 text-sm text-gray-500 rounded-lg hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-gray-200 dark:text-gray-400 dark:hover:bg-gray-700 dark:focus:ring-gray-600"
+              className="inline-flex items-center p-2 ml-1 text-sm text-white rounded-lg transition-colors hover:text-[#66c2dd] focus:outline-none focus:ring-2 focus:ring-[#66c2dd]/70"
               onClick={() => setNav(!nav)}
             >
              {nav?<IoClose /> :<GiHamburgerMenu />

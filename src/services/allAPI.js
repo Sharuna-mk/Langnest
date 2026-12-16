@@ -48,6 +48,14 @@ export const unLikePostAPI = async(reqBody,reqHeader)=>{
      return await commonAPI('PUT',`${baseURL}/api/like`,reqBody,reqHeader)
 }
 
+export const getPostCommentsAPI = async(postId,reqHeader)=>{
+    return await commonAPI('GET',`${baseURL}/api/posts/${postId}/comments`,{},reqHeader)
+}
+
+export const addPostCommentAPI = async(postId,reqBody,reqHeader)=>{
+    return await commonAPI('POST',`${baseURL}/api/posts/${postId}/comments`,reqBody,reqHeader)
+}
+
 //4. get post -user
 export const userFeed = async(reqHeader)=>{
       return await commonAPI('GET',`${baseURL}/api/posts`,{},reqHeader)
@@ -86,6 +94,34 @@ export const fetchChatsAPI = async (reqHeader) => {
 // Create group chat
 export const createGroupChatAPI = async (reqBody, reqHeader) => {
     return await commonAPI('POST', `${baseURL}/api/group-chat`, reqBody, reqHeader);
+};
+
+export const addGroupMembersAPI = async (chatId, reqBody, reqHeader) => {
+    return await commonAPI('PUT', `${baseURL}/api/group-chat/${chatId}/members`, reqBody, reqHeader);
+};
+
+export const setChatPinnedAPI = async (chatId, isPinned, reqHeader) => {
+    return await commonAPI('PUT', `${baseURL}/api/chat/${chatId}/pin`, { isPinned }, reqHeader);
+};
+
+export const deleteChatForUserAPI = async (chatId, reqHeader) => {
+    return await commonAPI('DELETE', `${baseURL}/api/chat/${chatId}`, {}, reqHeader);
+};
+
+export const markChatReadAPI = async (chatId, reqHeader) => {
+    return await commonAPI('PUT', `${baseURL}/api/chat/${chatId}/read`, {}, reqHeader);
+};
+
+export const deleteMessageAPI = async (messageId, scope, reqHeader) => {
+    return await commonAPI('DELETE', `${baseURL}/api/message/${messageId}`, { scope }, reqHeader);
+};
+
+export const setMessageReactionAPI = async (messageId, emoji, reqHeader) => {
+    return await commonAPI('PUT', `${baseURL}/api/message/${messageId}/reaction`, { emoji }, reqHeader);
+};
+
+export const setMessagePinnedAPI = async (messageId, isPinned, reqHeader) => {
+    return await commonAPI('PUT', `${baseURL}/api/message/${messageId}/pin`, { isPinned }, reqHeader);
 };
 
 // Rename group chat
