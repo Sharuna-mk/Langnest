@@ -9,7 +9,8 @@ module.exports = (io) => {
     }
 
     try {
-      const decoded = jwt.verify(token, process.env.JWT_SECRET);
+      const decoded = jwt.verify(token, process.env.JWTKEY);
+      if (!decoded.id) return next(new Error('Invalid token'));
       socket.user = decoded;
       socket.join(decoded.id); // user room
       next();

@@ -117,7 +117,9 @@ exports.AllUser = async (req, res) => {
       ]
     }
       : {};
-    const users = await User.find(keyword).find({ _id: { $ne: userId } })
+    const users = await User.find(keyword)
+      .find({ _id: { $ne: userId } })
+      .select('username profile bio')
     res.status(200).json(users)
   } catch (error) {
     res.status(500).json("Error" + error)

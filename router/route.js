@@ -2,11 +2,13 @@ const express = require('express')
 // import controller
 const userController = require('../controllers/userController')
 const postController = require("../controllers/postController")
+const commentController = require('../controllers/commentController')
 const chatController = require('../controllers/chatController')
 const paymentController = require('../controllers/paymentController')
 const User = require('../models/userModel')
 const adminController = require('../controllers/adminController')
 const messageController = require('../controllers/messageController')
+const messageAttachmentMiddleware = require('../middlewares/messageAttachmentMiddleware')
 
 //import middleware
 const jwtMiddleware = require("../middlewares/jwtMiddleware")
@@ -37,6 +39,8 @@ router.get('/api/posts',jwtMiddleware,postController.getUserPost)
 router.post('/api/report',jwtMiddleware,postController.addReport)
 // like post
 router.put('/api/like',jwtMiddleware,postController.toggleLikePost)
+router.get('/api/posts/:postId/comments',jwtMiddleware,commentController.getPostComments)
+router.post('/api/posts/:postId/comments',jwtMiddleware,commentController.addPostComment)
 // view post
 router.get('/api/posts/:id',postController.viewPost)
 // edit post
@@ -53,11 +57,24 @@ router.post('/api/access-chat',jwtMiddleware,chatController.accessChat)
 router.get('/api/get-chat',jwtMiddleware,chatController.fetchChat)
 router.post('/api/group-chat',jwtMiddleware,chatController.groupChat)
 router.put('/api/rename-groupchat',jwtMiddleware,chatController.renameGroup)
+router.put('/api/group-chat/:chatId/members',jwtMiddleware,chatController.addGroupMembers)
+router.put('/api/chat/:chatId/pin',jwtMiddleware,chatController.setChatPinned)
+router.delete('/api/chat/:chatId',jwtMiddleware,chatController.deleteChatForUser)
+router.put('/api/chat/:chatId/read',jwtMiddleware,chatController.markChatRead)
+router.put('/api/chat/:chatId/pin',jwtMiddleware,chatController.setChatPinned)
+router.delete('/api/chat/:chatId',jwtMiddleware,chatController.deleteChatForUser)
+router.put('/api/chat/:chatId/read',jwtMiddleware,chatController.markChatRead)
 
 
 // 5.message
-router.post('/api/message', jwtMiddleware, messageController.sendMessage)
+router.post('/api/message', jwtMiddleware, messageAttachmentMiddleware.single('attachment'), messageController.sendMessage)
 router.get('/api/message/:chatId', jwtMiddleware, messageController.fetchMessages)
+router.delete('/api/message/:messageId', jwtMiddleware, messageController.deleteMessage)
+router.put('/api/message/:messageId/reaction', jwtMiddleware, messageController.setMessageReaction)
+router.put('/api/message/:messageId/pin', jwtMiddleware, messageController.setMessagePinned)
+router.delete('/api/message/:messageId', jwtMiddleware, messageController.deleteMessage)
+router.put('/api/message/:messageId/reaction', jwtMiddleware, messageController.setMessageReaction)
+router.put('/api/message/:messageId/pin', jwtMiddleware, messageController.setMessagePinned)
 
 
 // 6.payment

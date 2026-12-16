@@ -8,6 +8,9 @@ const router = require('./router/route');
 const paymentController = require('./controllers/paymentController')
 const http = require('http')
 const { Server } = require('socket.io')
+const Chat = require('./models/chatModel')
+const socketAuth = require('./middlewares/socketAuth')
+const socketManager = require('./config/socketManager')
 
 //create express application
 const langnestServer=express();
@@ -41,23 +44,46 @@ const io = new Server(server, {
     }
 })
 
+socketAuth(io)
+socketManager.setIO(io)
+
 io.on("connection", (socket) => {
   console.log("Socket connected:", socket.id);
+  const userId = String(socket.user.id)
+  socketManager.addUserSocket(userId, socket.id)
+  socket.emit('online-users', [...socketManager.onlineUsers.keys()])
+  socket.broadcast.emit('user-status', { userId, isOnline: true })
 
- socket.on("setup", (userId) => {
-  socket.join(userId);
-  console.log("User joined room:", userId, socket.id);
-});
-
-
-  socket.on("join-chat", (chatId) => {
-    socket.join(chatId);
-    console.log("Joined chat:", chatId);
+  socket.on("join-chat", async (chatId) => {
+    try {
+      const isMember = await Chat.exists({ _id: chatId, users: userId })
+      if (!isMember) {
+        socket.emit('chat-error', { chatId, message: 'You are not a member of this chat' })
+        return
+      }
+      socket.join(String(chatId))
+    } catch {
+      socket.emit('chat-error', { chatId, message: 'Could not join this chat' })
+    }
   });
 
-socket.on("send-message", (message) => { io.to(message.chat._id).emit("receive-message", message); });
+  socket.on('typing', (chatId) => {
+    if (socket.rooms.has(String(chatId))) {
+      socket.to(String(chatId)).emit('typing', { chatId: String(chatId), userId })
+    }
+  })
+
+  socket.on('stop-typing', (chatId) => {
+    if (socket.rooms.has(String(chatId))) {
+      socket.to(String(chatId)).emit('stop-typing', { chatId: String(chatId), userId })
+    }
+  })
 
   socket.on("disconnect", () => {
+    socketManager.removeUserSocket(userId, socket.id)
+    if (!socketManager.isUserOnline(userId)) {
+      socket.broadcast.emit('user-status', { userId, isOnline: false })
+    }
     console.log("Socket disconnected:", socket.id);
   });
 });

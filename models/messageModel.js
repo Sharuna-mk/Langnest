@@ -22,6 +22,33 @@ const mongoose = require('mongoose')
     image:{
         type:String
     },
+    audio:{
+        type:String
+    },
+    replyTo: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Message'
+    },
+    reactions: [{
+        userId: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: 'User',
+            required: true
+        },
+        emoji: {
+            type: String,
+            required: true,
+            maxlength: 8
+        }
+    }],
+    deletedFor: [{
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User'
+    }],
+    deletedForEveryone: {
+        type: Boolean,
+        default: false
+    },
     seen:{
         type:Boolean,
         default:false
