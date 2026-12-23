@@ -1,0 +1,129 @@
+/* Sign-in and sign-up styles. Everything is scoped under .auth so no other page is affected. */
+@import url('https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&family=Geist:wght@400;500;600&family=Geist+Mono&display=swap');
+
+/* ---------- themes ---------- */
+.auth {
+  color-scheme: dark;
+  --side: #05083c;
+  --side-line: #333a85;
+  --art-l: #0a0f50;
+  --art-n: #111763;
+  --bg: #010336;
+  --ink: #ffffff;
+  --mute: #c3c9e6;
+  --link: #66c2dd;
+  --link-hover: #9bdcf0;
+  --field: #050841;
+  --field-line: #5c64b0;
+  --placeholder: #a3a8c9;
+  --submit: #66c2dd;
+  --submit-ink: #010336;
+  --error: #ffa8a8;
+  --rule: #333a85;
+  --logo-l: #ffffff;
+  --logo-n: #66c2dd;
+}
+.auth[data-theme='light'] {
+  color-scheme: light;
+  --side: #010336;
+  --side-line: #010336;
+  --art-l: #070b46;
+  --art-n: #0e1358;
+  --bg: #ffffff;
+  --ink: #010336;
+  --mute: #484e7a;
+  --link: #4a49c4;
+  --link-hover: #2f2e9e;
+  --field: #ffffff;
+  --field-line: #8e95c9;
+  --placeholder: #62688f;
+  --submit: #010336;
+  --submit-ink: #ffffff;
+  --error: #b3261e;
+  --rule: #cbd1ea;
+  --logo-l: #010336;
+  --logo-n: #167b95;
+}
+
+/* ---------- layout ---------- */
+.auth {
+  display: flex;
+  min-height: 100vh;
+  min-height: 100svh;
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 16px/1.5 Figtree, 'Segoe UI', system-ui, sans-serif;
+}
+.auth svg { flex: none; }
+.auth :is(a, button, input):focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
+
+/* ---------- left panel ---------- */
+.auth .auth-side {
+  position: relative;
+  display: flex;
+  flex: 1 1 52%;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 48px;
+  min-width: 0;
+  padding: 40px 64px 64px;
+  overflow: hidden;
+  border-right: 1px solid var(--side-line);
+  background: var(--side);
+  color: #ffffff;
+}
+.auth .auth-side a:focus-visible { outline-color: #66c2dd; }
+.auth .auth-art { position: absolute; top: -70px; right: -215px; max-width: none; pointer-events: none; }
+.auth .auth-brand,
+.auth .auth-brand-mobile { align-items: center; align-self: flex-start; font-family: Figtree, 'Segoe UI', system-ui, sans-serif; font-weight: 700; letter-spacing: -.02em; }
+.auth .auth-brand { position: relative; display: inline-flex; gap: 12px; height: 44px; font-size: 22px; }
+.auth .auth-brand-mobile { display: none; gap: 10px; margin-bottom: 12px; font-size: 20px; }
+.auth .auth-pitch { position: relative; display: flex; flex-direction: column; gap: 16px; max-width: 470px; }
+.auth .auth-headline { font-family: Figtree, 'Segoe UI', system-ui, sans-serif; font-size: 38px; font-weight: 600; line-height: 1.16; letter-spacing: -.025em; }
+.auth .auth-intro { max-width: 420px; color: #c3c9e6; font-size: 17px; line-height: 1.6; }
+
+/* ---------- form column ---------- */
+.auth .auth-main { display: flex; flex: 1 1 48%; flex-direction: column; align-items: center; justify-content: center; min-width: 0; padding: 40px 48px; }
+.auth .auth-column { display: flex; flex-direction: column; gap: 26px; width: 100%; max-width: 400px; }
+.auth .auth-column.is-register { gap: 22px; }
+.auth h1 { font-family: Figtree, 'Segoe UI', system-ui, sans-serif; font-size: 32px; font-weight: 700; line-height: 1.15; letter-spacing: -.025em; }
+.auth .auth-switch { margin-top: 8px; color: var(--mute); }
+.auth .auth-switch a { color: var(--link); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.auth .auth-switch a:hover { color: var(--link-hover); }
+
+/* Google's button is a light iframe; a dark color-scheme would paint a white box behind it */
+.auth .auth-google { display: flex; align-items: center; justify-content: center; min-height: 48px; color-scheme: light; }
+
+.auth .auth-divider { line-height: normal; display: flex; align-items: center; gap: 14px; color: var(--mute); font-size: 14px; }
+.auth .auth-divider::before,
+.auth .auth-divider::after { content: ''; flex: 1; height: 1px; background: var(--rule); }
+
+/* ---------- form ---------- */
+.auth .auth-form { display: flex; flex-direction: column; gap: inherit; }
+.auth .auth-fields { display: flex; flex-direction: column; gap: 20px; }
+.auth .is-register .auth-fields { gap: 16px; }
+.auth .auth-field { display: flex; flex-direction: column; gap: 7px; }
+.auth .auth-field label { align-self: flex-start; line-height: normal; font-size: 15px; font-weight: 500; }
+.auth .auth-control { position: relative; }
+.auth .auth-control input { display: block; width: 100%; height: 48px; padding: 0 14px; border: 1px solid var(--field-line); border-radius: 10px; background: var(--field); color: var(--ink); font: inherit; }
+.auth .auth-control input.has-toggle { padding-right: 72px; }
+.auth .auth-control input::placeholder { color: var(--placeholder); opacity: 1; }
+.auth .auth-control input[aria-invalid='true'] { border-color: var(--error); }
+.auth .auth-control input::-ms-reveal { display: none; } /* Edge's own eye icon would sit on top of ours */
+.auth .auth-control input:-webkit-autofill { box-shadow: inset 0 0 0 60px var(--field); -webkit-text-fill-color: var(--ink); caret-color: var(--ink); }
+.auth .auth-toggle { position: absolute; top: 2px; right: 2px; display: grid; place-items: center; min-width: 44px; height: 44px; padding: 0 12px; border-radius: 8px; color: var(--link); cursor: pointer; }
+.auth .auth-toggle:hover { color: var(--link-hover); }
+.auth .auth-forgot { margin: -4px 0 0; text-align: right; font-size: 14px; }
+.auth .auth-forgot a { color: var(--link); font-weight: 600; }
+.auth .auth-forgot a:hover { color: var(--link-hover); }
+.auth .auth-error { color: var(--error); font-size: 14px; line-height: 1.4; }
+.auth .auth-submit { width: 100%; height: 50px; border-radius: 10px; background: var(--submit); color: var(--submit-ink); font-size: 16px; font-weight: 600; cursor: pointer; transition: opacity .2s; }
+.auth .auth-submit:hover { opacity: .9; }
+.auth .auth-submit:disabled { opacity: .65; cursor: default; }
+
+/* ---------- tablets and phones ---------- */
+@media (max-width: 900px) {
+  .auth .auth-side { display: none; }
+  .auth .auth-main { flex-basis: 100%; justify-content: flex-start; padding: 28px 20px 40px; }
+  .auth .auth-brand-mobile { display: inline-flex; }
+}

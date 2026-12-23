@@ -5,6 +5,7 @@ import { BiCommentDetail } from "react-icons/bi";
 import { FaRegShareSquare } from "react-icons/fa";
 import { deletePostAPI, EditPostAPI, likePostAPI, userAPI, userFeed, userUpdateAPI, viewPostAPI } from '../../services/allAPI';
 import userlogo from '../../assets/user.webp';
+import Avatar from './ui/Avatar';
 import { formatDistanceToNow } from "date-fns";
 import Zoom from "react-medium-image-zoom";
 import "react-medium-image-zoom/dist/styles.css";
@@ -12,11 +13,11 @@ import { Button, Modal, ModalBody, ModalFooter, ModalHeader } from "flowbite-rea
 import { IoMdAddCircleOutline } from "react-icons/io";
 import { FaTrash } from "react-icons/fa";
 import { toast, Toaster } from 'sonner';
-import { BiEdit } from "react-icons/bi";
-import premiumbadge from '../../assets/premiumuser.png'
+import ProfileHeader from './profile/ProfileHeader'
 import premium from '../../assets/premium.png'
 import noPost from '../../assets/noPost.png'
 import { Link, useParams } from 'react-router-dom';
+import useDailyBug from './dailyBug/useDailyBug';
 
 
 
@@ -41,6 +42,7 @@ function Profile() {
 
   const [active, setActive] = useState(false)
   const [token, setToken] = useState('')
+  const dailyBug = useDailyBug(token)
   const [userDetails, setUserDetails] = useState({})
   const [postData, setPostData] = useState([])
   const [singlePost, setSinglePost] = useState({
@@ -62,7 +64,7 @@ function Profile() {
 
 
   
-  const [preview, setPreview] = useState([])
+  const [preview, setPreview] = useState('')
 
   const { selectedLanguage } = useParams();
   const userLanguage = userDetails.selectedLanguage
@@ -342,38 +344,18 @@ function Profile() {
   }, [token, refreshFeed])
 
   return (
-    <div>
+    <div className="w-full min-w-0 px-4 pb-24 sm:pb-10">
 
       {/* user Porfile */}
 
-      {/* posts */}
-      <div className="feature mt-10 p-5 -ms-5 bg-gray-300 shadow dark:bg-cardPrimary-dark text-black  dark:text-white">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <img
-              src={userData.profile || userlogo}
-              className="w-20 h-20 rounded-full ring-2 ring-gray-300"
-              alt=""
-            />
-            <div>
-              <div className="flex items-center gap-2">
-                <p className="font-bold text-2xl">{userData.username}</p>
-                {userDetails?.isPremium &&
-                  <img src={premiumbadge} className="w-5 h-5" />
-                }
+      <ProfileHeader
+        userData={userData}
+        streak={dailyBug}
+        refreshKey={postData.length}
+        onEdit={() => setEditModal(true)}
+      >
 
-              </div>
-              <p className="text-sm text-gray-500">
-                {userData.selectedLanguage}
-              </p>
-            </div>
-          </div>
-
-          <button className="text-xl opacity-70 hover:opacity-100" onClick={() => setEditModal(true)}>
-            <BiEdit />
-          </button>
-
-
+      <>
           {/* edit profile */}
           <Modal show={editModal} onClose={() => setEditModal(false)} className="bg-transparent backdrop-blur-xl">
             <div className="fixed inset-0 bg-transparent">
@@ -387,10 +369,11 @@ function Profile() {
                   {/* Profile Image */}
                   <div className="flex flex-col items-center mb-6">
                     <div className="relative">
-                      <img
-                        src={preview || userData.profile || userlogo}
+                      <Avatar
+                        src={preview || userData.profile}
                         alt="Profile"
-                        className="w-24 h-24 rounded-full object-cover border-2 border-gray-300 dark:border-gray-700"
+                        size="xl"
+                        className="border-2 border-gray-300 dark:border-gray-700"
                       />
                       <label className="absolute bottom-0 right-0 bg-blue-600 text-white p-1.5 rounded-full cursor-pointer hover:bg-blue-700">
                         <input type="file" className="hidden" onChange={(e) => handleUpload(e)} />
@@ -467,9 +450,11 @@ function Profile() {
             </div>
 
           </Modal>
-        </div>
+        </>
 
-        <div className="flex justify-between px-10 mt-10">
+      {/* posts: sits in the header's main column */}
+      <div className="feature w-full min-w-0 p-4 sm:p-5 bg-white shadow dark:bg-cardPrimary-dark text-black  dark:text-white">
+        <div className="flex justify-between sm:px-10">
           <div className="flex gap-3 ">
 
             <h3 className='text-black dark:text-white font-semibold text-xl '>ALL ACTIVITY</h3>
@@ -484,8 +469,8 @@ function Profile() {
             { addSuffix: true }
           );
           return <div className='mt-8'>
-            <div className="feature w-200 bg-white dark:bg-[#111928BF]  text-black dark:text-white  ">
-              <div className="flex justify-between px-10 mt-10">
+            <div className="feature w-full bg-white dark:bg-cardPrimary-dark border border-gray-300 dark:border-neutral-700  text-black dark:text-white  ">
+              <div className="flex justify-between px-4 sm:px-10 mt-6 sm:mt-10">
                 <div className="flex gap-5 items-center">
                   <img src={item.userid.profile ? item.userid.profile : userlogo} alt="" className='w-10 h-10 rounded-full' />
                   <div className="flex-col">
@@ -518,7 +503,7 @@ function Profile() {
                                 {
                                   singlePost &&
                                   <div>
-                                    <div className="mt-5 px-10 text-black">
+                                    <div className="mt-5 sm:px-10 text-black">
                                       <div className='mt-10'>
                                         <input type="text" placeholder='Title' className='w-full border-b  border-gray-400 focus:outline-none text-white'
                                           value={singlePost.title}
@@ -531,8 +516,8 @@ function Profile() {
                                           type="text" placeholder='Description' className='w-full h-20 border-b border-gray-400 focus:outline-none resize-none text-white' >
                                         </textarea>
                                       </div>
-                                      <div className="mt-5 px-5">
-                                        <div className="flex gap-5 mt-5 px-5">
+                                      <div className="mt-5">
+                                        <div className="flex flex-wrap gap-5 mt-5">
                                           {
                                             singlePost.imageUrl.map((url, index) => (
                                               <div>
@@ -588,11 +573,11 @@ function Profile() {
                 </div>
 
               </div>
-              <div className="mt-5 px-10">
+              <div className="mt-5 px-4 sm:px-10 break-words">
                 <p className='font-semibold'><span>Title : {item.title}</span></p>
                 <p className='mt-5 whitespace-pre-line'>{item.text} </p></div>
-              <div className="mt-5 px-5">
-                <div className="flex gap-5 mt-5 px-5">
+              <div className="mt-5 px-4 sm:px-10">
+                <div className="flex flex-wrap gap-5 mt-5">
                   {
                     item.imageUrl.map((url, index) => (
                       <Zoom>
@@ -602,7 +587,7 @@ function Profile() {
                   }
                 </div>
               </div>
-              <div className="border-t border-gray-700 shadow mt-10 flex items-center justify-between  px-40 pt-3 pb-3">
+              <div className="border-t border-gray-700 shadow mt-10 flex items-center justify-between  px-4 sm:px-16 pt-3 pb-3">
                 <div className="flex gap-1 cursor-pointer">
                   <button type="button" onClick={() => handleLikeToggle(item._id)}>
                     <AiFillLike
@@ -636,7 +621,7 @@ function Profile() {
           <div>
 
             <img src={noPost}
-              className='w-120 mt-5 p-5'
+              className='w-120 max-w-full mx-auto mt-5 p-5'
               alt="" />
             <div className="flex justify-center">
               <Link to={`/user/${language}/create-post`}>
@@ -646,8 +631,7 @@ function Profile() {
           </div>
         }
       </div>
-
-
+      </ProfileHeader>
 
       <Toaster position="top-center" richColors />
     </div>

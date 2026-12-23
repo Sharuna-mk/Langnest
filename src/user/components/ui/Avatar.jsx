@@ -9,7 +9,8 @@ function Avatar({ src, alt = '', size = 'md', ring = false, className = '' }) {
     <img
       src={src || userlogo}
       alt={alt}
-      onError={(e) => { e.currentTarget.src = userlogo }}
+      referrerPolicy="no-referrer"
+      onError={(e) => { if (e.currentTarget.src !== userlogo) e.currentTarget.src = userlogo }}
       className={`${SIZES[size] || SIZES.md} rounded-full object-cover bg-gray-200 dark:bg-gray-700 ${ring ? 'ring-2 ring-accent/60' : ''} ${className}`}
     />
   )

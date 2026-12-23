@@ -20,12 +20,9 @@ export const stacks = [
   { icon: 'https://img.icons8.com/fluency/96/java-coffee-cup-logo.png', name: 'JAVA', desc: 'Master Java by learning with the community — solve backend challenges, share snippets, and build real-world applications together.' },
   { icon: 'https://img.icons8.com/fluency/96/javascript.png', name: 'JAVASCRIPT', desc: 'Collaborate and grow with JavaScript — share snippets, solve real frontend challenges, and build interactive web experiences.' },
   { icon: 'https://img.icons8.com/fluency/96/python.png', name: 'PYTHON', desc: 'Master Python faster with shared solutions, community tips, and real discussions from fellow developers.' },
-  { icon: 'https://img.icons8.com/office/96/react.png', name: 'REACT', desc: 'Master React hooks, components, and state logic with help from developers solving the same UI challenges as you.' },
-  { icon: 'https://img.icons8.com/color/96/nodejs.png', name: 'NODE.JS', desc: 'Build scalable backends with Node.js — share API logic, debug servers together, and learn through real community examples.' },
-  { icon: 'https://img.icons8.com/fluency/96/html-5.png', name: 'HTML + CSS', desc: 'Learn HTML and CSS by building structured layouts, responsive designs, and clean user interfaces with community examples.' },
 ]
 
-// How It Works — reused from the 5-step flow written in About.jsx.
+// How It Works.
 export const steps = [
   { title: 'Choose Your Language', desc: 'Start by picking any programming language or tech stack you want to grow in.' },
   { title: 'Access Curated Resources', desc: 'Explore quick guides, examples, and community-vetted tips tailored to your stack.' },

@@ -1,96 +1,83 @@
-import React, { useState } from 'react'
-import { GiHamburgerMenu } from "react-icons/gi";
-import { IoClose } from "react-icons/io5";
-import { Link } from 'react-router-dom';
-import logo from '../../assets/logobg.png'
+import React, { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import logo from '../../assets/landing/logo.png'
 
+function Header({ theme, onToggleTheme, onGoTo }) {
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [scrolled, setScrolled] = useState(false)
+  const menuButton = useRef(null)
 
+  // show a line under the header once the page has moved
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8)
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
 
-function Header() {
-//to check whether navmenu is open or close
- const [nav,setNav]=useState(false)
+  // Escape closes the mobile menu
+  useEffect(() => {
+    if (!menuOpen) return
+    const onKeyDown = (e) => {
+      if (e.key !== 'Escape') return
+      setMenuOpen(false)
+      menuButton.current?.focus()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [menuOpen])
+
+  const isDark = theme === 'dark'
+  const themeLabel = isDark ? 'Switch to light version' : 'Switch to dark version'
+
   return (
-    <>
-       <header>
-      <nav>
-        <div className='shadow fixed top-0  z-150 w-full px-4 lg:px-6 py-1.2' style={{backgroundColor:'#010336'}}>
-        <div className="flex flex-wrap justify-between items-center w-full ">
-          <a href="#">
-            {/* logo */}
-            <div className="flex items-center">
-  <img src={logo} alt="Logo" width={'100px'} />
-            <span className="text-2xl font-semibold whitespace-nowrap text-[#66c2dd]">
-          
-              LangNest
-            </span>
-            </div>
-            
-          </a>
-            {/*to show nav items */}
-          <div
-            className={`flex-col md:flex md:flex-row items-center w-full md:w-auto md:order-2 transition-all duration-300 ${
-              nav
-                ? "absolute top-14 left-0 w-full bg-[#010336] shadow-md p-4 md:relative md:top-0 md:w-auto md:bg-transparent md:shadow-none"
-                : "hidden md:flex gap-6"
-            }`}
-          >
-            {/* items */}
-  			<ul className="flex flex-col gap-1 md:flex-row md:gap-8">
-              <li>
-                <a
-                  href="#"
-                    className="block rounded px-3 py-2 text-white transition-colors duration-200 hover:text-[#66c2dd] focus-visible:text-[#66c2dd] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#66c2dd]/70 md:px-0 md:py-0"
-                >
-                  Home
-                </a>
-              </li>
-              <li>
-                <a
-                href='#features'
-                  className="block rounded px-3 py-2 text-white transition-colors duration-200 hover:text-[#66c2dd] focus-visible:text-[#66c2dd] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#66c2dd]/70 md:px-0 md:py-0"
-                >
-                  Features
-                </a>
-              </li>
-              <li>
-                <Link
-                 to={'/about'}
-                  className="block rounded px-3 py-2 text-white transition-colors duration-200 hover:text-[#66c2dd] focus-visible:text-[#66c2dd] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#66c2dd]/70 md:px-0 md:py-0"
-                >
-                  About
-                </Link>
-              </li>
-              <li>
-                <Link to={'/login'}
-                  className="block rounded px-3 py-2 text-white transition-colors duration-200 hover:text-[#66c2dd] focus-visible:text-[#66c2dd] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#66c2dd]/70 md:px-0 md:py-0"
-               >
-                  Log In
-                </Link>
-              </li>
-            </ul>
-            <Link to={'/register'}
-              className="mt-4 md:mt-0 rounded-full bg-slate-800 py-2 px-4 border border-transparent text-center text-sm text-white transition-all shadow-md hover:shadow-lg focus:bg-slate-700 focus:shadow-none active:bg-slate-700 hover:bg-slate-700 active:shadow-none disabled:pointer-events-none disabled:opacity-50 disabled:shadow-none"
-              type="button"
-            >
-              Sign Up 
-            </Link>
-          </div>
-     {/* hamburger icon for mobile devices */}
-          <div className="md:hidden flex items-center">
-            <button
-              type="button"
-              className="inline-flex items-center p-2 ml-1 text-sm text-white rounded-lg transition-colors hover:text-[#66c2dd] focus:outline-none focus:ring-2 focus:ring-[#66c2dd]/70"
-              onClick={() => setNav(!nav)}
-            >
-             {nav?<IoClose /> :<GiHamburgerMenu />
-             }
-            </button>
-          </div>
-        </div>
-        </div>
-      </nav>
+    <header className={`lp-header ${scrolled ? 'is-down' : ''}`}>
+      <div className="lp-head">
+        <a className="lp-logo" href="#top" onClick={(e) => onGoTo(e, 'top')}>
+          <img src={logo} alt="" />
+          LangNest
+        </a>
+
+        <nav
+          id="lp-nav"
+          className={`lp-nav ${menuOpen ? 'is-open' : ''}`}
+          aria-label="Main"
+          onClick={() => setMenuOpen(false)}
+        >
+          <a className="lp-link" href="#top" onClick={(e) => onGoTo(e, 'top')}>Home</a>
+          <a className="lp-link" href="#features" onClick={(e) => onGoTo(e, 'features')}>Features</a>
+          <Link className="lp-link" to="/login">Log In</Link>
+          <Link className="lp-pill" to="/register">Sign Up</Link>
+        </nav>
+
+        <button type="button" className="lp-icon lp-theme" onClick={onToggleTheme} aria-label={themeLabel} title={themeLabel}>
+          {isDark ? (
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="4.5" />
+              <path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6 19 19M19 5l-1.4 1.4M6.4 17.6 5 19" />
+            </svg>
+          ) : (
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z" />
+            </svg>
+          )}
+        </button>
+
+        <button
+          type="button"
+          ref={menuButton}
+          className="lp-icon lp-menu"
+          aria-label="Menu"
+          aria-expanded={menuOpen}
+          aria-controls="lp-nav"
+          onClick={() => setMenuOpen((open) => !open)}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 7h18M3 12h18M3 17h18" />
+          </svg>
+        </button>
+      </div>
     </header>
-    </>
   )
 }
 

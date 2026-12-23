@@ -1,27 +1,45 @@
-import React from 'react'
-import { Link } from 'react-router-dom'
+import React, { useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import banner from '../../assets/landing/banner.jpg'
 
 function Banner() {
+  const [error, setError] = useState('')
+  const email = useRef(null)
+  const navigate = useNavigate()
+
+  const handleSubmit = (e) => {
+    e.preventDefault()
+    if (email.current.value.trim() && email.current.validity.valid) {
+      navigate('/register')
+      return
+    }
+    setError('Enter an email address, like name@example.com.')
+    email.current.focus()
+  }
 
   return (
-    <div>
-      <div className="text-white bg-black">
-      <h1  className='anim text-center lg:text-center text-3xl md:text-4xl font-bold
-      pt-30'>Unlock Your Developer Potential </h1>
-      <div className="flex items-center justify-center mt-10">
-        <div class="input-group">
-    <input type="email" class="emailinput" id="Email" name="Email" placeholder="email" autocomplete="off"/>
-    <Link to='/register'>
-    <input class="emailbutton" value="Subscribe" type="button"/>
-    </Link>
-</div>
-       
+    <section className="lp-join">
+      <h2 className="lp-anim">Unlock Your Developer Potential</h2>
+      <form className="lp-form" noValidate onSubmit={handleSubmit}>
+        <input
+          ref={email}
+          className="lp-email"
+          name="email"
+          type="email"
+          placeholder="email"
+          aria-label="Email"
+          aria-invalid={error ? true : undefined}
+          aria-describedby="lp-email-message"
+          autoComplete="off"
+          onChange={() => setError('')}
+        />
+        <button type="submit">Subscribe</button>
+      </form>
+      <p id="lp-email-message" className="lp-message" role="status">{error}</p>
+      <div className="lp-shot">
+        <img src={banner} alt="Tilted screens showing a LangNest feed next to a code editor" />
       </div>
-      <img src='https://image2url.com/r2/default/images/1774181725050-50f50ee6-b80e-4e9c-83a6-e587f0303b01.png' alt="Banner" className='mt-5' />
-                     </div>
-     
-       
-    </div>
+    </section>
   )
 }
 

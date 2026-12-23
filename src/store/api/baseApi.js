@@ -1,9 +1,10 @@
 import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
+import { baseURL } from '../../services/baseUrl';
 
 export const baseApi = createApi({
   reducerPath: 'api',
   baseQuery: fetchBaseQuery({
-    baseUrl: import.meta.env.VITE_BASE_URL || 'http://localhost:3000',
+    baseUrl: baseURL,
     prepareHeaders: (headers, { getState }) => {
       const token = getState().auth.token;
       if (token) {

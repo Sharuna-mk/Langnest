@@ -1,66 +1,45 @@
 import React from 'react'
 
+// Items without a page yet are plain text. Make one a link once its page exists.
+const columns = [
+  { title: 'Product', items: ['Features', 'Security', 'Integrations'] },
+  { title: 'Developers', items: ['Docs', 'API', 'Changelog'] },
+  { title: 'Support', items: ['Help Center', 'Contact', 'Feedback'] },
+]
 
-
-function Footer() {
+function Footer({ onGoTo }) {
   return (
-    <>
-  <footer class="bg-gray-950 text-gray-300 py-12">
-  <div class="max-w-7xl mx-auto px-6">
-
-    <div class="grid grid-cols-1 md:grid-cols-5 gap-8">
-
-      <div class="md:col-span-2">
-        <h2 class="text-white text-2xl font-semibold">Langnest</h2>
-        <p class="mt-3 text-sm text-gray-400 leading-relaxed">
-        A collaborative developer platform that helps you to
-        work together, learn together, and grow as a developer.
-      </p>
+    <footer className="lp-footer">
+      <div className="lp-wrap">
+        <div className="lp-cols">
+          <div>
+            <h2>Langnest</h2>
+            <p>A collaborative developer platform that helps you to work together, learn together, and grow as a developer.</p>
+          </div>
+          {columns.map(({ title, items }) => (
+            <div key={title}>
+              <h3>{title}</h3>
+              <ul>
+                {items.map((item) => (
+                  <li key={item}>
+                    {item === 'Features'
+                      ? <a className="lp-foot-item" href="#features" onClick={(e) => onGoTo(e, 'features')}>{item}</a>
+                      : <span className="lp-foot-item">{item}</span>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+        <div className="lp-legal">
+          <p>© 2025 Langnest. All rights reserved.</p>
+          <div>
+            <span className="lp-foot-item">Privacy Policy</span>
+            <span className="lp-foot-item">Terms</span>
+          </div>
+        </div>
       </div>
-
-      <div>
-        <h3 class="text-white font-semibold mb-3">Product</h3>
-        <ul class="space-y-2 text-sm">
-          <li><a class="hover:text-white">Features</a></li>
-          <li><a class="hover:text-white">Security</a></li>
-          <li><a class="hover:text-white">Integrations</a></li>
-        </ul>
-      </div>
-
-      <div>
-        <h3 class="text-white font-semibold mb-3">Developers</h3>
-        <ul class="space-y-2 text-sm">
-          <li><a class="hover:text-white">Docs</a></li>
-          <li><a class="hover:text-white">API</a></li>
-          <li><a class="hover:text-white">Changelog</a></li>
-        </ul>
-      </div>
-
-      <div>
-        <h3 class="text-white font-semibold mb-3">Support</h3>
-        <ul class="space-y-2 text-sm">
-          <li><a class="hover:text-white">Help Center</a></li>
-          <li><a class="hover:text-white">Contact</a></li>
-          <li><a class="hover:text-white">Feedback</a></li>
-        </ul>
-      </div>
-
-    </div>
-
-    <div class="border-t border-gray-800 mt-10 pt-6 flex flex-col md:flex-row justify-between text-sm text-gray-500">
-      <p>© 2025 Langnest. All rights reserved.</p>
-      <div class="flex gap-6 mt-4 md:mt-0">
-        <a class="hover:text-white">Privacy Policy</a>
-        <a class="hover:text-white">Terms</a>
-      </div>
-    </div>
-
-  </div>
-</footer>
-
-
-
-    </>
+    </footer>
   )
 }
 

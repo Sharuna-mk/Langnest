@@ -1,10 +1,7 @@
 import { Route,  Routes } from 'react-router-dom'
 import './App.css'
 import HeroSection from './landingPage/pages/HeroSection'
-import About from './landingPage/pages/About'
 import Userhome from './user/pages/Userhome'
-import Preloader from './landingPage/pages/Preloader'
-import { useEffect, useState } from 'react'
 import Settings from './user/components/Settings'
 import Createpost from './user/components/Createpost'
 import Home from './user/components/Home'
@@ -18,33 +15,30 @@ import Reports from './admin/pages/Reports'
 import Userlist from './admin/pages/Userlist'
 import Adminprofile from './admin/pages/Adminprofile'
 import Auth from './authentication/Auth'
+import ForgotPassword from './authentication/ForgotPassword'
+import ResetPassword from './authentication/ResetPassword'
 import Protectedroute from './user/components/Protectedroute'
 import SinglePost from './user/components/SinglePost'
+import PostShell from './user/components/PostShell'
 import EditProfile from './user/components/EditProfile'
 import Premium from './user/components/Premium'
 import PaymentSucess from './user/components/payment/PaymentSucess'
 import PaymentFailed from './user/components/payment/PaymentFailed'
 import PageNotFound from './pages/PageNotFound'
 import Notification from './user/components/Notification'
+import PublicProfile from './user/components/publicProfile/PublicProfile'
 
 
 function App() {
-   const [loading, setLoading] = useState(true)
-
-  useEffect(() => {
-    setTimeout(() => {
-      setLoading(false)
-    }, 5000);
-  }, [])
-
   return (
     <>
  
    <Routes>
-    <Route path='/' element={loading ? <Preloader /> : <HeroSection />} />
-    <Route path='/login' element={<Auth/>}/>
-    <Route path='/register' element={ <Auth register/>}/>
-    <Route path='/about' element={ <About/>}/>
+    <Route path='/' element={<HeroSection />} />
+    <Route path='/login' element={<Auth key='login'/>}/>
+    <Route path='/forgot-password' element={<ForgotPassword />}/>
+    <Route path='/reset-password/:token' element={<ResetPassword />}/>
+    <Route path='/register' element={ <Auth key='register' register/>}/>
     <Route path='/*' element={<PageNotFound/>}/>
    
 
@@ -58,11 +52,15 @@ function App() {
    <Route path="editProfile" element={ <EditProfile />}/>
    <Route path=":language/create-post" element={ <Createpost />}/>
    <Route path="profile" element={ <Profile />}/>
+   <Route path="profile/:id" element={<PublicProfile />}/>
    <Route path="setting" element={ <Settings />}/>
     </Route>
     <Route path='/payment-success' element={<PaymentSucess/>}/>
     <Route path='/payment-failed' element={<PaymentFailed/>}/>
-    <Route  path="/posts/:id"  element={ <SinglePost />}/>
+    {/* a shared post link: inside the app shell when signed in, on its own when not */}
+    <Route element={<PostShell />}>
+      <Route path="/posts/:id" element={<SinglePost />}/>
+    </Route>
     
     {/* admin */}
     <Route path='/admin' element={<Mainlayout/>}>

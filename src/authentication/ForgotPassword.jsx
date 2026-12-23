@@ -1,30 +1,37 @@
 import React, { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { toast, Toaster } from 'sonner'
 import { forgotPasswordAPI } from '../services/allAPI'
 import logo from '../assets/logo.svg'
 
 function ForgotPassword() {
-    const [email, setEmail] = useState('')
+    const location = useLocation()
+    // The login page passes along what was already typed
+    const [email, setEmail] = useState(() => String(location.state?.email || ''))
     const [loading, setLoading] = useState(false)
     const [sent, setSent] = useState(false)
+    const [error, setError] = useState('')
 
     const handleSubmit = async (e) => {
         e.preventDefault()
+        if (loading) return
         if (!email.trim()) {
-            toast.error('Please enter your email')
+            setError('Enter your email address')
             return
         }
+        setError('')
         setLoading(true)
-        try {
-            const response = await forgotPasswordAPI({ email: email.trim() })
-            if (response.status === 200) {
-                setSent(true)
-            }
-        } catch (error) {
-            toast.error(error?.response?.data?.message || 'Something went wrong. Please try again.')
-        } finally {
-            setLoading(false)
+        const response = await forgotPasswordAPI({ email: email.trim() })
+        setLoading(false)
+        const status = response?.status || response?.response?.status
+        if (status === 200) {
+            setSent(true)
+        } else if (status === 429) {
+            setError('Too many requests. Please try again later.')
+        } else if (status === 400) {
+            setError(response?.response?.data?.message || 'Enter a valid email address')
+        } else {
+            toast.error('Something went wrong. Please try again.')
         }
     }
 
@@ -57,7 +64,7 @@ function ForgotPassword() {
                             If <span className="text-white font-medium">{email}</span> is registered,
                             you'll receive a password reset link shortly.
                         </p>
-                        <p className="mt-2 text-xs text-gray-500">The link expires in 10 minutes.</p>
+                        <p className="mt-2 text-xs text-gray-500">The link expires in 1 hour.</p>
                         <Link
                             to="/login"
                             className="mt-6 inline-block text-sm text-green-400 hover:text-green-300 font-medium"
@@ -66,17 +73,24 @@ function ForgotPassword() {
                         </Link>
                     </div>
                 ) : (
-                    <form onSubmit={handleSubmit} className="space-y-4">
+                    <form onSubmit={handleSubmit} className="space-y-4" noValidate>
                         <div>
-                            <label className="block text-sm font-medium text-gray-300 mb-1.5">Email address</label>
+                            <label htmlFor="forgot-email" className="block text-sm font-medium text-gray-300 mb-1.5">Email address</label>
                             <input
+                                id="forgot-email"
                                 type="email"
+                                autoComplete="email"
+                                autoFocus
                                 value={email}
-                                onChange={(e) => setEmail(e.target.value)}
+                                onChange={(e) => { setEmail(e.target.value); setError('') }}
+                                aria-invalid={Boolean(error)}
+                                aria-describedby={error ? 'forgot-email-error' : undefined}
                                 placeholder="you@example.com"
                                 className="w-full rounded-lg bg-[#0d1117] border border-gray-700 text-gray-100 placeholder-gray-500 px-3 py-2.5 text-sm focus:outline-none focus:border-green-500 focus:ring-1 focus:ring-green-500 transition"
                             />
                         </div>
+
+                        <p id="forgot-email-error" role="alert" aria-live="polite" className="text-red-400 text-xs min-h-4 -mt-2">{error}</p>
 
                         <button
                             type="submit"

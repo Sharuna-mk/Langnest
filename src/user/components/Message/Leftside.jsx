@@ -1,5 +1,6 @@
 import React, { useContext, useEffect, useState } from 'react';
 import { FaUsers } from 'react-icons/fa';
+import { toast } from 'sonner';
 import { FiBookmark, FiMoreVertical, FiPlus, FiTrash2, FiX } from 'react-icons/fi';
 import { shareContext } from '../../../context/SearchContextShare';
 import {
@@ -29,6 +30,21 @@ function Leftside({ selectedChat, setSelectedChat, onlineUsers = {} }) {
   const [chatActionError, setChatActionError] = useState('');
 
   const socket = useSocket();
+
+  // Close the conversation menu when the reader clicks elsewhere or presses Escape
+  useEffect(() => {
+    if (!chatMenuId) return undefined;
+    const closeOutside = (event) => {
+      if (!event.target.closest?.('[data-chat-menu]')) setChatMenuId(null);
+    };
+    const closeOnEscape = (event) => { if (event.key === 'Escape') setChatMenuId(null); };
+    document.addEventListener('pointerdown', closeOutside);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOutside);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [chatMenuId]);
 
   useEffect(() => {
     const userToken = sessionStorage.getItem("token");
@@ -97,6 +113,10 @@ function Leftside({ selectedChat, setSelectedChat, onlineUsers = {} }) {
       setLoading(true);
       const reqheaders = { authorization: `Bearer ${token}` };
       const response = await accessChatAPI({ senderId: userId }, reqheaders);
+      if (response?.response) {
+        toast.error(response.response.data?.message || 'Could not open this chat');
+        return;
+      }
 
       const chat = response.data;
 
@@ -309,7 +329,7 @@ function Leftside({ selectedChat, setSelectedChat, onlineUsers = {} }) {
                 >
                   <span className="relative shrink-0">
                     <img src={user.profile || userImg} alt="" className="h-10 w-10 rounded-full object-cover" />
-                    {onlineUsers[user._id] && <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-white bg-emerald-500 dark:border-gray-950" />}
+                    {onlineUsers[user._id] && <span aria-hidden="true" className="absolute -bottom-px -right-px h-3 w-3 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-gray-950" />}
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-semibold">{user.username}</span>
@@ -350,9 +370,11 @@ function Leftside({ selectedChat, setSelectedChat, onlineUsers = {} }) {
                     onClick={() => { setSelectedChat(chat); setChatMenuId(null); }}
                     className={`flex w-full items-center gap-3 rounded-lg py-3 pl-3 pr-10 text-left transition ${selectedChat?._id === chat._id ? 'bg-[#66c2dd]/15' : 'hover:bg-gray-100 dark:hover:bg-gray-900'}`}
                   >
-                    <span className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-300">
-                      {chat.isGroupChat ? <FaUsers aria-hidden="true" /> : <img src={otherUser?.profile || userImg} alt="" className="h-full w-full object-cover" />}
-                      {isOnline && <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-white bg-emerald-500 dark:border-gray-950" />}
+                    <span className="relative h-11 w-11 shrink-0">
+                      <span className="flex h-full w-full items-center justify-center overflow-hidden rounded-full bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-300">
+                        {chat.isGroupChat ? <FaUsers aria-hidden="true" /> : <img src={otherUser?.profile || userImg} alt="" className="h-full w-full object-cover" />}
+                      </span>
+                      {isOnline && <span aria-hidden="true" className="absolute -bottom-px -right-px h-3 w-3 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-gray-950" />}
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center justify-between gap-2">
@@ -373,12 +395,13 @@ function Leftside({ selectedChat, setSelectedChat, onlineUsers = {} }) {
                     onClick={() => setChatMenuId((id) => id === chat._id ? null : chat._id)}
                     aria-label={`Conversation options for ${title}`}
                     aria-expanded={chatMenuId === chat._id}
-                    className="absolute right-1 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-gray-500 opacity-100 shadow-sm hover:text-gray-900 focus-visible:ring-2 focus-visible:ring-[#66c2dd] dark:bg-gray-900/90 dark:text-gray-300 sm:opacity-0 sm:group-hover:opacity-100"
+                    data-chat-menu
+                    className="absolute right-1 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-gray-500 opacity-100 shadow-sm focus-visible:ring-2 focus-visible:ring-[#66c2dd] dark:bg-gray-900/90 dark:text-gray-300 sm:opacity-0 sm:group-hover:opacity-100"
                   >
                     <FiMoreVertical aria-hidden="true" />
                   </button>
                   {chatMenuId === chat._id && (
-                    <div className="absolute right-2 top-[calc(100%-4px)] z-30 w-44 rounded-lg border border-gray-200 bg-white py-1 shadow-xl dark:border-gray-700 dark:bg-gray-900">
+                    <div data-chat-menu className="absolute right-2 top-[calc(100%-4px)] z-30 w-44 rounded-lg border border-gray-200 bg-white py-1 shadow-xl dark:border-gray-700 dark:bg-gray-900">
                       <button type="button" onClick={() => handleToggleChatPin(chat)} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-800">
                         <FiBookmark aria-hidden="true" />{chat.isPinned ? 'Unpin chat' : 'Pin chat'}
                       </button>

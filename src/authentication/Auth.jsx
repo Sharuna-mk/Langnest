@@ -1,334 +1,273 @@
-import React, { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom';
-import { googleUser, loginUser, registerUser } from '../services/allAPI';
-import { toast, Toaster } from 'sonner';
-import { GoogleLogin } from '@react-oauth/google';
-import { jwtDecode } from "jwt-decode";
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { FiEye, FiEyeOff } from 'react-icons/fi'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { GoogleLogin } from '@react-oauth/google'
 import { useFormik } from 'formik'
-import { loginSchema, registerSchema } from './Validation';
-import logo from '../assets/logobg.png'
-function Auth({ register }) {
+import { toast, Toaster } from 'sonner'
+import { googleUser, loginUser, registerUser } from '../services/allAPI'
+import { loginSchema, registerSchema } from './Validation'
+import { useSocketActions } from '../context/socketHooks'
+import './auth.css'
 
-    const { values, handleChange, handleBlur, handleSubmit, errors, touched } = useFormik({
-        initialValues: {
-            username: "",
-            email: "",
-            password: "",
-            confirmPassword: ""
-        },
+const GOOGLE_MAX_WIDTH = 400 // the widest button Google will draw
 
-        validationSchema: register ? registerSchema : loginSchema,
-        onSubmit: async (values) => {
-            if (register) {
-                try {
-                    const { confirmPassword, ...userData } = values;
-                    const response = await registerUser(userData);
+const SIGN_IN_FIELDS = [
+  { name: 'email', label: 'Email', type: 'email', autoComplete: 'email', placeholder: 'you@example.com' },
+  { name: 'password', label: 'Password', type: 'password', autoComplete: 'current-password', placeholder: 'Your password' },
+]
 
-                    if (response.status === 200) {
-                        toast.success(response.data.message);
-                        setTimeout(() => navigate("/login"), 1500);
-                    }
-                } catch (error) {
-                    toast.error(error?.response?.data || "Registration failed");
-                }
-            } else {
-                try {
-                    const response = await loginUser({
-                        email: values.email,
-                        password: values.password,
-                    });
+const SIGN_UP_FIELDS = [
+  { name: 'username', label: 'Username', type: 'text', autoComplete: 'username', placeholder: 'At least 3 characters' },
+  { name: 'email', label: 'Email', type: 'email', autoComplete: 'email', placeholder: 'you@example.com' },
+  { name: 'password', label: 'Password', type: 'password', autoComplete: 'new-password', placeholder: 'At least 6 characters' },
+  { name: 'confirmPassword', label: 'Confirm password', type: 'password', autoComplete: 'new-password', placeholder: 'Enter it again' },
+]
 
-                    console.log("LOGIN RESPONSE:", response.data);
+const fieldId = (name) => `auth-${name}`
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
-                    if (response.status === 200) {
-                        sessionStorage.setItem("token", response.data.token);
-                        sessionStorage.setItem(
-                            "userDetails",
-                            JSON.stringify(response.data.existingUser)
-                        );
+// Follow the theme picked on the landing page
+const readTheme = () => {
+  try {
+    return localStorage.getItem('landing-theme') === 'light' ? 'light' : 'dark'
+  } catch {
+    return 'dark'
+  }
+}
 
-                        const role = response.data.existingUser.role?.toLowerCase();
+// commonAPI returns failed requests instead of throwing them, so check the status here
+const send = async (request) => {
+  const response = await request
+  if (response?.status !== 200) throw response
+  return response.data
+}
 
-                        if (role === "admin") {
-                            toast.success("Admin Login successful");
-                            setTimeout(() => navigate("/admin"), 1000);
-                        } else {
-                            toast.success(response.data.message || "Login successful");
-                            setTimeout(() => navigate("/language"), 1000);
-                        }
-                    }
-                } catch (error) {
-                    console.log("LOGIN ERROR:", error);
-                    toast.error(error?.response?.data || "Login failed");
-                }
-            }
-        }
+const errorMessage = (error, fallback) => {
+  const reply = error?.response
+  if (!reply) return error?.request ? 'Could not reach the server. Check your connection and try again.' : fallback
+  if (reply.status >= 500) return fallback
+  const message = typeof reply.data === 'string' ? reply.data : reply.data?.message
+  return typeof message === 'string' && message ? message : fallback
+}
+
+function LogoMark({ size, left, right, viewBox = '5 5 54 54', className }) {
+  return (
+    <svg className={className} viewBox={viewBox} width={size} height={size} aria-hidden="true">
+      <path fill={left} d="M6 6H17V47H40V58H6Z" />
+      <path fill={right} d="M24 40V6H34L47 25V6H58V58H47V44L35 26V40Z" />
+    </svg>
+  )
+}
+
+// Google draws its button at a fixed pixel width, so measure the column and redraw when it changes
+function GoogleButton({ text, onSuccess, onError }) {
+  const box = useRef(null)
+  const [width, setWidth] = useState(0)
+
+  useLayoutEffect(() => {
+    const measure = () => setWidth(Math.min(GOOGLE_MAX_WIDTH, Math.floor(box.current?.clientWidth ?? 0)))
+    let timer
+    const observer = new ResizeObserver(() => {
+      clearTimeout(timer)
+      timer = setTimeout(measure, 150)
     })
-    console.log(values);
-    //const [userAuth, setUserAuth] = useState({
-
-    //})
-    //const [confirmPassword, setConfirmPassword] = useState("")
-    const [token, setToken] = useState()
-    const navigate = useNavigate()
-    //register
-    //const handleRegister = async () => {
-    //    console.log(userAuth);
-
-    //    if (!userAuth.username || !userAuth.email || !userAuth.password) {
-    //        toast.error('Please enter all fields', {
-    //            duration: 2000,
-    //        });
-    //    }
-    //    else {
-    //        if (userAuth.password === confirmPassword) {
-    //            try {
-
-    //                const response = await registerUser(userAuth)
-    //                console.log(response);
-    //                if (response.status == 200) {
-    //                    toast.success(response.data.message, {
-    //                        duration: 2000,
-    //                    });
-    //                    setTimeout(() => {
-    //                        navigate("/login")
-    //                    }, 2000)
-    //                }
-    //                else {
-    //                    toast.error(response.response.data, {
-    //                        duration: 2000
-    //                    })
-    //                }
-
-    //            } catch (error) {
-    //                console.log(error);
-
-    //            }
-    //        }
-    //    }
-
-    //}
-
-    ////login
-    //const handleLogin = async () => {
-    //    const { email, password } = userAuth
-    //    if (!email || !password) {
-    //        toast.error('Please enter all fields', {
-    //            duration: 2000,
-    //        });
-    //    }
-    //    else {
-    //        try {
-    //            const response = await loginUser({ email, password })
-    //            console.log(response);
-
-
-
-    //            if (response.status == 200) {
-    //                setToken(response.data.token)
-    //                sessionStorage.setItem("token", response.data.token)
-    //                sessionStorage.setItem("userDetails", JSON.stringify(response.data.existingUser))
-    //                console.log("token set to session storage", token);
-    //                toast.success(response.data.message, {
-    //                    duration: 2000,
-    //                });
-
-    //                if (response.data.existingUser.role === 'Admin') {
-    //                    setTimeout(() => {
-    //                        navigate("/admin")
-    //                    }, 1000)
-    //                }
-    //                else {
-    //                    const selectedLanguage = response.data.existingUser.selectedLanguage;
-    //                    if (selectedLanguage) {
-    //                        sessionStorage.setItem("selectedLanguage", selectedLanguage)
-    //                        setTimeout(() => {
-    //                            navigate(`/user/${selectedLanguage}/feed`)
-    //                        }, 1000)
-    //                    }
-    //                    else {
-    //                        setTimeout(() => {
-    //                            navigate("/language")
-    //                        }, 1000)
-    //                    }
-    //                }
-
-    //            }
-    //            else {
-    //                toast.error(response.response.data, {
-    //                    duration: 2000
-    //                })
-    //            }
-    //        }
-    //        catch (error) {
-    //            console.log(error);
-    //        }
-
-
-    //    }
-
-    //}
-
-
-    //google authentication   
-    const handleGoogleLogin = async (credentialResponse) => {
-        //decoding
-        const decoded = jwtDecode(credentialResponse.credential);
-        console.log(decoded);
-        try {
-            const response = await googleUser({ id: decoded.id, username: decoded.name, email: decoded.email, password: "googleUser", profile: decoded.picture })
-            console.log(response);
-            if (response.status == 200) {
-                console.log(response.data);
-
-                setToken(response.data.token)
-                sessionStorage.setItem("token", response.data.token)
-                sessionStorage.setItem("userDetails", JSON.stringify(response.data.existingUser))
-                navigate('/language')
-            }
-
-        } catch (error) {
-            console.log(error);
-
-        }
+    measure()
+    observer.observe(box.current)
+    return () => {
+      clearTimeout(timer)
+      observer.disconnect()
     }
-    return (
-        <div className='overflow-hidden'>
+  }, [])
 
-            <div className="bg-black min-h-screen text-white flex justify-center overflow-hidden">
-                <div className='feature md:mt-10 md:mb-25  p-10 '>
-                    <form onSubmit={handleSubmit} className="w-full max-w-md space-y-4 ">
-                        <div className="flex justify-center">
-                            <img src={logo} alt="" className='w-25 h-25' />
-                        </div>
-                        <div>
-                            {register ? <h3 className='text-center text-xl font-bold'>Sign Up to LearnNest</h3>
-                                : <h3 className='text-center text-xl font-bold '>Sign In to LearnNest</h3>
-                            }
-                        </div>
+  return (
+    <div ref={box} className="auth-google">
+      {width > 0 && (
+        <GoogleLogin theme="outline" size="large" text={text} width={width} onSuccess={onSuccess} onError={onError} />
+      )}
+    </div>
+  )
+}
 
-                        {
-                            register && (
-                                <div>
+function Auth({ register = false }) {
+  const navigate = useNavigate()
+  const location = useLocation()
+  const { connectSocket } = useSocketActions()
+  const [theme] = useState(readTheme)
+  const [showPassword, setShowPassword] = useState(false)
+  const mounted = useRef(false)
 
-                                    <label htmlFor="" className='font-bold  text-start '>Username</label>
-                                    <input type="text"
-                                        name='username'
-                                        value={values.username}
-                                        onBlur={handleBlur}
-                                        onChange={handleChange}
-                                        //onChange={(e) => { setUserAuth({ ...userAuth, username: e.target.value }) }}
-                                        className='bg-gray-900 w-full mt-2 text-gray-200 border-0 rounded-md p-2  focus:outline-none focus:ring-1 focus:ring-blue-500 transition ease-in-out duration-150'
-                                        placeholder='enter your username' />
-                                    <div className="min-h-[5px]">
-                                        {errors.username && touched.username && (
-                                            <p className="text-red-500 text-sm">{errors.username}</p>
-                                        )}
-                                    </div>
-                                </div>
-                            )
-                        }
+  useEffect(() => {
+    const notice = location.state?.notice
+    if (!notice) return
+    toast.error(notice)
+    navigate(location.pathname, { replace: true, state: null })
+  }, [location.pathname, location.state, navigate])
 
-                        <label htmlFor="" className='font-bold  text-start '>Email</label>
-                        <input type="text"
-                            name='email'
-                            value={values.email}
-                            onBlur={handleBlur}
-                            onChange={handleChange}
-                            //onChange={(e) => { setUserAuth({ ...userAuth, email: e.target.value }) }}
-                            className='bg-gray-900 w-full mt-2 text-gray-200 border-0 rounded-md p-2  focus:outline-none focus:ring-1 focus:ring-blue-500 transition ease-in-out duration-150'
-                            placeholder='enter your email' />
-                        <div className="min-h-[5px]">
-                            {errors.email && touched.email && (
-                                <p className="text-red-500 text-sm">{errors.email}</p>
-                            )}
-                        </div>
-                        <label htmlFor="" className='font-bold text-start '>Password</label>
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
 
-                        <input type="password"
-                            name='password'
-                            value={values.password}
-                            onBlur={handleBlur}
-                            onChange={handleChange}
-                            //onChange={(e) => { setUserAuth({ ...userAuth, password: e.target.value }) }}
-                            className='bg-gray-900 w-full text-gray-200 border-0 rounded-md p-2   focus:outline-none focus:ring-1 focus:ring-blue-500 transition ease-in-out duration-150'
-                            placeholder='enter your password' />
-                        <div className="min-h-[5px]">
-                            {errors.password && touched.password && (
-                                <p className="text-red-500 text-sm">{errors.password}</p>
-                            )}
-                        </div>
-                        {
-                            register &&
-                            <div>
-                                <label htmlFor="" className='font-bold text-start -mt-5'>Confirm Password</label>
+  // Leave the toast up for a moment, and don't redirect someone who has already moved on
+  const goTo = async (path, delay) => {
+    await wait(delay)
+    if (mounted.current) navigate(path)
+  }
 
-                                <input
-                                    name='confirmPassword'
-                                    value={values.confirmPassword}
-                                    onBlur={handleBlur}
-                                    onChange={handleChange}
-                                    type="password" className='bg-gray-900 w-full text-gray-200 border-0 rounded-md p-2 focus:outline-none focus:ring-1 focus:ring-blue-500 transition ease-in-out duration-150'
-                                    placeholder='Password should match'
-                                //onChange={(e) => setConfirmPassword(e.target.value)}
-                                />
-                                <div className="min-h-[2px]">
-                                    {errors.confirmPassword && touched.confirmPassword && (
-                                        <p className="text-red-500 text-sm">{errors.confirmPassword}</p>
-                                    )}
-                                </div>
-                            </div>
-                        }
-                        {register ? <button type='submit' className='toast-button bg-green-700 w-full text-white font-bold text-center hover:bg-green-600 border-none rounded-lg h-10' >Sign up</button>
-                            :
-                            <div>
-                                <button className='bg-green-700 w-full mb-5 text-white font-bold text-center hover:bg-green-600 border-none rounded-lg h-10'
-                                    type='submit'>Sign in</button>
+  const startSession = async (data) => {
+    const user = data.existingUser ?? data.newUser
+    if (!user || !data.token) throw new Error('Incomplete login response')
 
-                                <div className="flex items-center mb-5">
-                                    <hr className='w-50' />
-                                    <span className='ms-5 me-5'>or</span>
-                                    <hr className='w-50' />
-                                </div>
+    sessionStorage.setItem('token', data.token)
+    sessionStorage.setItem('userDetails', JSON.stringify(user))
+    connectSocket(data.token)
 
-                                <GoogleLogin
-                                    onSuccess={credentialResponse => {
-                                        console.log(credentialResponse);
-                                        handleGoogleLogin(credentialResponse)
-                                    }}
-                                    onError={() => {
-                                        console.log('Login Failed');
-                                    }}
-                                />
+    const isAdmin = user.role?.toLowerCase() === 'admin'
+    toast.success(isAdmin ? 'Admin Login successful' : data.message || 'Login successful')
+    await goTo(isAdmin ? '/admin' : '/language', 1000)
+  }
 
-                            </div>
+  const signUp = async ({ username, email, password }) => {
+    try {
+      const data = await send(registerUser({ username, email, password }))
+      toast.success(data.message || 'Registration successful')
+      await goTo('/login', 1500)
+    } catch (error) {
+      toast.error(errorMessage(error, 'Registration failed. Please try again.'))
+    }
+  }
 
-                        }
+  const signIn = async ({ email, password }) => {
+    try {
+      await startSession(await send(loginUser({ email, password })))
+    } catch (error) {
+      toast.error(errorMessage(error, 'Login failed. Please try again.'))
+    }
+  }
 
-                    </form>
+  const handleGoogleLogin = async ({ credential }) => {
+    try {
+      // Only Google's signed token is sent: the server verifies it and reads the identity itself
+      await startSession(await send(googleUser({ credential })))
+    } catch (error) {
+      toast.error(errorMessage(error, 'Google sign-in failed. Please try again.'))
+    }
+  }
 
-                    {
-                        register ?
-                            <div>
-                                <p className='text-center mt-5'>Already have an account?
-                                    <Link to='/login'><span className='text-blue-400 ms-3'>
+  const formik = useFormik({
+    initialValues: { username: '', email: '', password: '', confirmPassword: '' },
+    validationSchema: register ? registerSchema : loginSchema,
+    onSubmit: register ? signUp : signIn,
+  })
 
-                                        Sign in</span></Link></p>
-                            </div>
-                            :
-                            <div>
-                                <p className='text-center mt-5'>New to LangNest?
-                                    <Link to='/register'>
-                                        <span className='text-blue-400 ms-3'>Create an account</span>
-                                    </Link></p>
-                            </div>
-                    }
-                </div>
-                <Toaster position="top-center" richColors />
+  const fields = register ? SIGN_UP_FIELDS : SIGN_IN_FIELDS
+
+  const handleSubmit = async (event) => {
+    event.preventDefault()
+    if (formik.isSubmitting) return
+    const problems = await formik.validateForm()
+    const firstProblem = fields.find(({ name }) => problems[name])
+    if (firstProblem) document.getElementById(fieldId(firstProblem.name))?.focus()
+    await formik.submitForm()
+  }
+
+  const submitLabel = register ? 'Create account' : 'Sign in'
+  const busyLabel = register ? 'Creating account…' : 'Signing in…'
+
+  return (
+    <div className="auth" data-theme={theme}>
+      <aside className="auth-side">
+        <LogoMark className="auth-art" size={600} viewBox="6 6 52 52" left="var(--art-l)" right="var(--art-n)" />
+        <Link className="auth-brand" to="/">
+          <LogoMark size={30} left="#ffffff" right="#66c2dd" />
+          LangNest
+        </Link>
+        <div className="auth-pitch">
+          <p className="auth-headline">Where Developers Ask, Learn, and Grow Together.</p>
+          <p className="auth-intro">Post a question, share a snippet, and get feedback from developers who use your stack.</p>
+        </div>
+      </aside>
+
+      <main className="auth-main">
+        <div className={`auth-column ${register ? 'is-register' : ''}`}>
+          <Link className="auth-brand-mobile" to="/">
+            <LogoMark size={28} left="var(--logo-l)" right="var(--logo-n)" />
+            LangNest
+          </Link>
+
+          <div>
+            <h1>{register ? 'Create your account' : 'Sign in to LangNest'}</h1>
+            <p className="auth-switch">
+              {register ? 'Already have an account? ' : 'New to LangNest? '}
+              <Link to={register ? '/login' : '/register'}>{register ? 'Sign in' : 'Create an account'}</Link>
+            </p>
+          </div>
+
+          <GoogleButton
+            text={register ? 'signup_with' : 'signin_with'}
+            onSuccess={handleGoogleLogin}
+            onError={() => toast.error('Google sign-in failed. Please try again.')}
+          />
+
+          <div className="auth-divider">or use your email</div>
+
+          <form className="auth-form" onSubmit={handleSubmit} noValidate>
+            <div className="auth-fields">
+              {fields.map(({ name, label, type, autoComplete, placeholder }) => {
+                const id = fieldId(name)
+                const error = formik.touched[name] && formik.errors[name]
+                const hasToggle = name === 'password'
+
+                return (
+                  <div className="auth-field" key={name}>
+                    <label htmlFor={id}>{label}</label>
+                    <div className="auth-control">
+                      <input
+                        id={id}
+                        className={hasToggle ? 'has-toggle' : undefined}
+                        type={type === 'password' && showPassword ? 'text' : type}
+                        autoComplete={autoComplete}
+                        placeholder={placeholder}
+                        aria-invalid={Boolean(error)}
+                        aria-describedby={error ? `${id}-error` : undefined}
+                        {...formik.getFieldProps(name)}
+                      />
+                      {hasToggle && (
+                        <button
+                          type="button"
+                          className="auth-toggle"
+                          aria-label={showPassword ? 'Hide password' : 'Show password'}
+                          onMouseDown={(event) => event.preventDefault()} // keep focus in the field
+                          onClick={() => setShowPassword((shown) => !shown)}
+                        >
+                          {showPassword ? <FiEyeOff size={20} aria-hidden="true" /> : <FiEye size={20} aria-hidden="true" />}
+                        </button>
+                      )}
+                    </div>
+                    {error && <p id={`${id}-error`} className="auth-error" role="alert">{error}</p>}
+                  </div>
+                )
+              })}
             </div>
 
+            {!register && (
+              <p className="auth-forgot">
+                <Link to="/forgot-password" state={{ email: formik.values.email.trim() }}>Forgot password?</Link>
+              </p>
+            )}
+
+            <button type="submit" className="auth-submit" disabled={formik.isSubmitting}>
+              {formik.isSubmitting ? busyLabel : submitLabel}
+            </button>
+          </form>
         </div>
-    )
+      </main>
+
+      <Toaster position="top-center" richColors theme={theme} />
+    </div>
+  )
 }
 
 export default Auth

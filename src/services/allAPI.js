@@ -61,8 +61,8 @@ export const userFeed = async(reqHeader)=>{
       return await commonAPI('GET',`${baseURL}/api/posts`,{},reqHeader)
 }
 //view post
-export const viewPostAPI = async(id)=>{
-      return await commonAPI('GET',`${baseURL}/api/posts/${id}`,{},{})
+export const viewPostAPI = async(id, reqHeader = {})=>{
+      return await commonAPI('GET',`${baseURL}/api/posts/${id}`,{},reqHeader)
 }
 //edit post
 export const EditPostAPI = async(id,reqBody,reqHeader) =>{
@@ -79,6 +79,11 @@ export const deletePostAPI = async(id,reqHeader) =>{
 // Search users
 export const searchUserAPI = async (searchKey, reqHeader) => {
     return await commonAPI('GET', `${baseURL}/api/user-search?search=${searchKey}`, {}, reqHeader);
+};
+
+// People for the feed search box: all languages, the searcher's language first
+export const searchPeopleAPI = async (q, sameLanguage, reqHeader) => {
+    return await commonAPI('GET', `${baseURL}/api/people-search?q=${encodeURIComponent(q)}&sameLanguage=${sameLanguage ? 'true' : 'false'}`, {}, reqHeader);
 };
 
 // Access (start) 1-1 chat
@@ -122,6 +127,44 @@ export const setMessageReactionAPI = async (messageId, emoji, reqHeader) => {
 
 export const setMessagePinnedAPI = async (messageId, isPinned, reqHeader) => {
     return await commonAPI('PUT', `${baseURL}/api/message/${messageId}/pin`, { isPinned }, reqHeader);
+};
+
+// Clear a chat's history for me only
+export const clearChatAPI = async (chatId, reqHeader) => {
+    return await commonAPI('PUT', `${baseURL}/api/chat/${chatId}/clear`, {}, reqHeader);
+};
+
+// Edit my own text message
+export const editMessageAPI = async (messageId, content, reqHeader) => {
+    return await commonAPI('PUT', `${baseURL}/api/message/${messageId}`, { content }, reqHeader);
+};
+
+// Blocking
+export const blockUserAPI = async (userId, reqHeader) => {
+    return await commonAPI('POST', `${baseURL}/api/block/${userId}`, {}, reqHeader);
+};
+
+export const unblockUserAPI = async (userId, reqHeader) => {
+    return await commonAPI('DELETE', `${baseURL}/api/block/${userId}`, {}, reqHeader);
+};
+
+export const getBlockedUsersAPI = async (reqHeader) => {
+    return await commonAPI('GET', `${baseURL}/api/block`, {}, reqHeader);
+};
+
+// Report a person or one of their messages in a chat
+export const reportChatUserAPI = async (reqBody, reqHeader) => {
+    return await commonAPI('POST', `${baseURL}/api/chat-report`, reqBody, reqHeader);
+};
+
+// Group admin removes a member
+export const removeGroupMemberAPI = async (chatId, userId, reqHeader) => {
+    return await commonAPI('PUT', `${baseURL}/api/group-chat/${chatId}/members/remove`, { userId }, reqHeader);
+};
+
+// Leave a group
+export const leaveGroupAPI = async (chatId, reqHeader) => {
+    return await commonAPI('PUT', `${baseURL}/api/group-chat/${chatId}/leave`, {}, reqHeader);
 };
 
 // Rename group chat
@@ -204,10 +247,14 @@ export const chartLineAPI = async ( reqHeader) => {
 // 6. Notifications
 
 // Get all notifications
-export const getNotificationsAPI = async (reqHeader) => {
+export const getNotificationsAPI = async (reqHeader, { cursor, limit } = {}) => {
+    const params = new URLSearchParams();
+    if (cursor) params.set('cursor', cursor);
+    if (limit) params.set('limit', String(limit));
+    const query = params.toString();
     return await commonAPI(
         'GET',
-        `${baseURL}/api/notifications`,
+        `${baseURL}/api/notifications${query ? `?${query}` : ''}`,
         {},
         reqHeader
     );
@@ -222,3 +269,108 @@ export const markNotificationsReadAPI = async (reqHeader) => {
         reqHeader
     );
 };
+
+// 7. Daily bug
+// Today's puzzle for the user's selected language, their progress and streak
+export const getDailyBugAPI = async (reqHeader) => {
+    return await commonAPI('GET', `${baseURL}/api/daily-bug`, {}, reqHeader)
+}
+// reqBody: { line, puzzleId }
+export const guessDailyBugAPI = async (reqBody, reqHeader) => {
+    return await commonAPI('POST', `${baseURL}/api/daily-bug/guess`, reqBody, reqHeader)
+}
+// reqBody: { puzzleId }
+export const revealDailyBugAPI = async (reqBody, reqHeader) => {
+    return await commonAPI('POST', `${baseURL}/api/daily-bug/reveal`, reqBody, reqHeader)
+}
+
+// 8. Settings
+// { hasPassword }: false for Google accounts that never set one
+export const getSecurityAPI = async (reqHeader) => {
+    return await commonAPI('GET', `${baseURL}/api/me/security`, {}, reqHeader)
+}
+// reqBody: { currentPassword?, newPassword }
+export const changePasswordAPI = async (reqBody, reqHeader) => {
+    return await commonAPI('PUT', `${baseURL}/api/me/password`, reqBody, reqHeader)
+}
+// reqBody: any of { notifyComments, notifyReplies, notifyLikes } as booleans
+export const updateNotificationPrefsAPI = async (reqBody, reqHeader) => {
+    return await commonAPI('PUT', `${baseURL}/api/me/notifications`, reqBody, reqHeader)
+}
+// reqBody: { confirm: 'delete', password? }
+export const deleteAccountAPI = async (reqBody, reqHeader) => {
+    return await commonAPI('DELETE', `${baseURL}/api/me`, reqBody, reqHeader)
+}
+// Signed-in devices
+export const getSessionsAPI = async (reqHeader) => {
+    return await commonAPI('GET', `${baseURL}/api/sessions`, {}, reqHeader)
+}
+export const endSessionAPI = async (sessionId, reqHeader) => {
+    return await commonAPI('DELETE', `${baseURL}/api/sessions/${sessionId}`, {}, reqHeader)
+}
+export const endOtherSessionsAPI = async (reqHeader) => {
+    return await commonAPI('DELETE', `${baseURL}/api/sessions`, {}, reqHeader)
+}
+export const logoutAPI = async (reqHeader) => {
+    return await commonAPI('POST', `${baseURL}/api/logout`, {}, reqHeader)
+}
+
+// 9. Public profiles and connections
+export const getPublicProfileAPI = async (id, reqHeader) => {
+    return await commonAPI('GET', `${baseURL}/api/users/${id}/profile`, {}, reqHeader)
+}
+
+export const getPublicPostsAPI = async (id, cursor, limit, reqHeader) => {
+    const params = new URLSearchParams()
+    if (cursor) params.set('cursor', cursor)
+    params.set('limit', String(limit || 12))
+    return await commonAPI('GET', `${baseURL}/api/users/${id}/posts?${params}`, {}, reqHeader)
+}
+
+export const sendConnectionAPI = async (id, reqHeader) => {
+    return await commonAPI('POST', `${baseURL}/api/connections/${id}`, {}, reqHeader)
+}
+
+export const acceptConnectionAPI = async (id, reqHeader) => {
+    return await commonAPI('PUT', `${baseURL}/api/connections/${id}/accept`, {}, reqHeader)
+}
+
+export const declineConnectionAPI = async (id, reqHeader) => {
+    return await commonAPI('PUT', `${baseURL}/api/connections/${id}/decline`, {}, reqHeader)
+}
+
+export const deleteConnectionAPI = async (id, reqHeader) => {
+    return await commonAPI('DELETE', `${baseURL}/api/connections/${id}`, {}, reqHeader)
+}
+
+// 10. Notification feed actions and connection requests
+export const markNotificationReadAPI = async (id, reqHeader) => {
+    return await commonAPI('PUT', `${baseURL}/api/notifications/${encodeURIComponent(id)}/read`, {}, reqHeader)
+}
+export const deleteNotificationAPI = async (id, reqHeader) => {
+    return await commonAPI('DELETE', `${baseURL}/api/notifications/${encodeURIComponent(id)}`, {}, reqHeader)
+}
+export const getConnectionRequestsAPI = async (reqHeader) => {
+    return await commonAPI('GET', `${baseURL}/api/connections/requests`, {}, reqHeader)
+}
+
+// People connected to a user, with optional username search (page is 1-based)
+export const getConnectionsListAPI = async (id, q, page, reqHeader) => {
+    const params = new URLSearchParams()
+    if (q) params.set('q', q)
+    params.set('page', String(page || 1))
+    return await commonAPI('GET', `${baseURL}/api/users/${id}/connections?${params}`, {}, reqHeader)
+}
+
+// Forgot password (signed out)
+export const forgotPasswordAPI = async (reqBody) => {
+    return await commonAPI('POST', `${baseURL}/api/forgot-password`, reqBody, {})
+}
+
+export const checkResetTokenAPI = async (token) => {
+    return await commonAPI('GET', `${baseURL}/api/reset-password/${encodeURIComponent(token)}`, {}, {})
+}
+
+export const resetPasswordAPI = async (token, reqBody) => {
+    return await commonAPI('POST', `${baseURL}/api/reset-password/${encodeURIComponent(token)}`, reqBody, {})
+}

@@ -1,9 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from 'react-dom';
+import { Link } from 'react-router-dom';
 import { IoIosInformationCircleOutline } from "react-icons/io";
 import { IoSend } from "react-icons/io5";
-import { FiArrowLeft, FiBookmark, FiCornerUpLeft, FiImage, FiMic, FiSquare, FiTrash2, FiUsers, FiX } from "react-icons/fi";
-import { addGroupMembersAPI, deleteMessageAPI, fetchMessagesAPI, markChatReadAPI, searchUserAPI, sendMessageAPI, setMessagePinnedAPI, setMessageReactionAPI } from "../../../services/allAPI";
+import { FiArrowLeft, FiBookmark, FiCornerUpLeft, FiEdit2, FiFlag, FiImage, FiLogOut, FiMic, FiSlash, FiSquare, FiTrash2, FiUsers, FiX } from "react-icons/fi";
+import { toast } from 'sonner';
+import { addGroupMembersAPI, blockUserAPI, clearChatAPI, deleteMessageAPI, editMessageAPI, fetchMessagesAPI, leaveGroupAPI, markChatReadAPI, removeGroupMemberAPI, reportChatUserAPI, searchUserAPI, sendMessageAPI, setMessagePinnedAPI, setMessageReactionAPI, unblockUserAPI } from "../../../services/allAPI";
+import { ConfirmDialog, ReportDialog } from './SafetyDialogs';
 import { useSocket } from "../../../context/socketHooks";
 import userImg from '../../../assets/user.webp';
 
@@ -14,7 +17,25 @@ function getMinuteKey(timestamp) {
   return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}-${date.getHours()}-${date.getMinutes()}`;
 }
 
-function Rightside({ selectedChat, setSelectedChat, onlineUsers = {}, onChatUpdated, onChatRead }) {
+// Text messages can be edited for 15 minutes (the server enforces the same rule)
+const EDIT_WINDOW_MS = 15 * 60 * 1000;
+function canEditOwnMessage(msg) {
+  if (!msg || msg.deletedForEveryone || !msg.content || msg.image || msg.audio) return false;
+  return Date.now() - new Date(msg.createdAt).getTime() <= EDIT_WINDOW_MS;
+}
+
+// Avatar + name in the chat header; a link to the profile in 1:1 chats, plain in groups
+function HeaderIdentity({ to, label, children }) {
+  const className = 'flex min-w-0 flex-1 items-center gap-3';
+  if (!to) return <div className={className}>{children}</div>;
+  return (
+    <Link to={to} aria-label={label} title="View profile" className={`${className} rounded-lg transition hover:opacity-80 focus-visible:outline-2 focus-visible:outline-[#66c2dd]`}>
+      {children}
+    </Link>
+  );
+}
+
+function Rightside({ selectedChat, setSelectedChat, onlineUsers = {}, onChatUpdated, onChatRead, onChatFlags, onChatRemoved }) {
   const socket = useSocket();
 
   const [userinfo, setUserInfo] = useState(false);
@@ -44,6 +65,13 @@ function Rightside({ selectedChat, setSelectedChat, onlineUsers = {}, onChatUpda
   const [memberLoading, setMemberLoading] = useState(false);
   const [memberError, setMemberError] = useState('');
   const [addingMembers, setAddingMembers] = useState(false);
+  const [editingMessage, setEditingMessage] = useState(null);
+  const [showPinned, setShowPinned] = useState(false);
+  const [highlightId, setHighlightId] = useState(null);
+  const highlightTimer = useRef(null);
+  const [dialog, setDialog] = useState(null); // { type: 'block' | 'unblock' | 'clear' | 'report', message? }
+  const [dialogBusy, setDialogBusy] = useState(false);
+  const [dialogError, setDialogError] = useState('');
 
   const scrollRef = useRef(null);
   const typingTimeoutRef = useRef(null);
@@ -95,6 +123,9 @@ function Rightside({ selectedChat, setSelectedChat, onlineUsers = {}, onChatUpda
     setSelectionMode(false);
     setSelectedMessageIds([]);
     setReplyToMessage(null);
+    setEditingMessage(null);
+    setDialog(null);
+    setShowPinned(false);
     setShowAllTimestamps(false);
   }, [selectedChat?._id]);
 
@@ -173,8 +204,43 @@ function Rightside({ selectedChat, setSelectedChat, onlineUsers = {}, onChatUpda
     };
   }, [socket, selectedChat?._id, token, userDetails?._id, onChatRead]);
 
+  const submitEdit = async () => {
+    const content = message.trim();
+    if (!content || !editingMessage || sending) return;
+    setSending(true);
+    setError('');
+    const response = await editMessageAPI(editingMessage._id, content, { Authorization: `Bearer ${token}` });
+    setSending(false);
+    if (response?.response) {
+      setError(response.response.data?.message || 'Could not edit this message.');
+      return;
+    }
+    setMessages((previous) => previous.map((item) => item._id === editingMessage._id ? { ...item, ...response.data } : item));
+    setEditingMessage(null);
+    setMessage('');
+  };
+
+  const startEdit = (msg) => {
+    setEditingMessage(msg);
+    setReplyToMessage(null);
+    setSelectedImage(null);
+    setMessage(msg.content || '');
+    setActiveMessageMenuId(null);
+    setError('');
+  };
+
+  const cancelEdit = () => {
+    setEditingMessage(null);
+    setMessage('');
+    setError('');
+  };
+
   const handleSendMessage = async (event, attachmentOverride = null, attachmentName = 'voice-note.webm') => {
     event?.preventDefault();
+    if (editingMessage) {
+      await submitEdit();
+      return;
+    }
     const content = message.trim();
     const attachment = attachmentOverride || selectedImage;
     if ((!content && !attachment) || !selectedChat?._id || sending) return;
@@ -322,6 +388,8 @@ function Rightside({ selectedChat, setSelectedChat, onlineUsers = {}, onChatUpda
   const otherUser = participants.find((user) => String(user._id) !== String(userDetails?._id));
   const isOtherUserOnline = Boolean(onlineUsers[String(otherUser?._id)]);
   const typingUser = participants.find((user) => String(user._id) === String(typingUserId));
+  const blockedByMe = !isGroupChat && Boolean(selectedChat?.blockedByMe);
+  const chatLocked = !isGroupChat && Boolean(selectedChat?.isBlocked);
   const isGroupAdmin = isGroupChat && String(selectedChat?.groupAdmin?._id || selectedChat?.groupAdmin) === String(userDetails?._id);
 
   useEffect(() => {
@@ -372,6 +440,135 @@ function Rightside({ selectedChat, setSelectedChat, onlineUsers = {}, onChatUpda
     } finally {
       setAddingMembers(false);
     }
+  };
+
+  const closeDialog = () => {
+    setDialog(null);
+    setDialogError('');
+  };
+
+  const reqHeader = { Authorization: `Bearer ${token}` };
+
+  const confirmBlockToggle = async () => {
+    if (!otherUser?._id || !selectedChat?._id) return;
+    const blocking = dialog.type === 'block';
+    setDialogBusy(true);
+    const response = blocking ? await blockUserAPI(otherUser._id, reqHeader) : await unblockUserAPI(otherUser._id, reqHeader);
+    setDialogBusy(false);
+    if (response?.response) {
+      toast.error(response.response.data?.message || 'Could not update the block. Try again.');
+      closeDialog();
+      return;
+    }
+    onChatFlags?.(selectedChat._id, blocking
+      ? { blockedByMe: true, isBlocked: true }
+      : { blockedByMe: false, isBlocked: Boolean(response.data?.isBlocked) });
+    toast.success(blocking ? `Blocked ${otherUser.username || 'user'}` : `Unblocked ${otherUser.username || 'user'}`);
+    closeDialog();
+  };
+
+  const confirmClear = async () => {
+    if (!selectedChat?._id) return;
+    setDialogBusy(true);
+    const response = await clearChatAPI(selectedChat._id, reqHeader);
+    setDialogBusy(false);
+    if (response?.response) {
+      toast.error(response.response.data?.message || 'Could not clear this chat. Try again.');
+    } else {
+      setMessages([]);
+      setSelectedMessageIds([]);
+      toast.success('Chat cleared for you');
+    }
+    closeDialog();
+  };
+
+  const submitReport = async (reason, details) => {
+    const reported = dialog?.message;
+    const targetUserId = reported ? (reported.senderId?._id || reported.senderId) : otherUser?._id;
+    if (!targetUserId || !selectedChat?._id) return;
+    setDialogBusy(true);
+    setDialogError('');
+    const response = await reportChatUserAPI({
+      targetUserId,
+      chatId: selectedChat._id,
+      messageId: reported?._id,
+      reason,
+      details
+    }, reqHeader);
+    setDialogBusy(false);
+    if (response?.response) {
+      setDialogError(response.response.data?.message || 'Could not send the report. Try again.');
+      return;
+    }
+    toast.success('Report sent. Thank you for letting us know.');
+    closeDialog();
+  };
+
+  const pinnedMessages = messages.filter((item) => item.isPinned && !item.deletedForEveryone);
+
+  // Scroll to a pinned message in the chat and flash it so it is easy to spot
+  const jumpToMessage = (messageId) => {
+    setShowPinned(false);
+    requestAnimationFrame(() => {
+      const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      document.getElementById(`msg-${messageId}`)?.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
+      setHighlightId(messageId);
+      clearTimeout(highlightTimer.current);
+      highlightTimer.current = setTimeout(() => setHighlightId(null), 2000);
+    });
+  };
+
+  useEffect(() => () => clearTimeout(highlightTimer.current), []);
+
+  // Escape closes whichever side panel is open
+  useEffect(() => {
+    if (!showPinned && !userinfo) return undefined;
+    const onKey = (event) => {
+      if (event.key !== 'Escape' || dialog || activeMessageMenuId) return;
+      setShowPinned(false);
+      setUserInfo(false);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [showPinned, userinfo, dialog, activeMessageMenuId]);
+
+  // A chat with nothing pinned has no panel to show
+  useEffect(() => {
+    if (showPinned && pinnedMessages.length === 0) setShowPinned(false);
+  }, [showPinned, pinnedMessages.length]);
+
+  const confirmRemoveMember = async () => {
+    const member = dialog?.member;
+    if (!member?._id || !selectedChat?._id) return;
+    setDialogBusy(true);
+    const response = await removeGroupMemberAPI(selectedChat._id, member._id, reqHeader);
+    setDialogBusy(false);
+    if (response?.response) {
+      toast.error(response.response.data?.message || 'Could not remove this member. Try again.');
+    } else {
+      setSelectedChat(response.data);
+      onChatUpdated?.(response.data);
+      toast.success(`Removed ${member.username || 'member'}`);
+    }
+    closeDialog();
+  };
+
+  const confirmLeaveGroup = async () => {
+    if (!selectedChat?._id) return;
+    const chatId = selectedChat._id;
+    setDialogBusy(true);
+    const response = await leaveGroupAPI(chatId, reqHeader);
+    setDialogBusy(false);
+    if (response?.response) {
+      toast.error(response.response.data?.message || 'Could not leave this group. Try again.');
+      closeDialog();
+      return;
+    }
+    closeDialog();
+    setUserInfo(false);
+    onChatRemoved?.(chatId);
+    setSelectedChat(null);
+    toast.success('You left the group');
   };
 
   const handleMessageReaction = async (message, emoji) => {
@@ -474,10 +671,14 @@ function Rightside({ selectedChat, setSelectedChat, onlineUsers = {}, onChatUpda
             >
               <FiArrowLeft aria-hidden="true" />
             </button>
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-300">
-              {isGroupChat
-                ? <FiUsers aria-hidden="true" />
-                : <img src={otherUser?.profile || userImg} alt="" className="h-full w-full object-cover" />}
+            <HeaderIdentity to={!isGroupChat && otherUser?._id ? `/user/profile/${otherUser._id}` : null} label={`View ${otherUser?.username || 'user'}'s profile`}>
+            <div className="relative h-10 w-10 shrink-0">
+              <div className="flex h-full w-full items-center justify-center overflow-hidden rounded-full bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-300">
+                {isGroupChat
+                  ? <FiUsers aria-hidden="true" />
+                  : <img src={otherUser?.profile || userImg} alt="" className="h-full w-full object-cover" />}
+              </div>
+              {!isGroupChat && isOtherUserOnline && <span aria-hidden="true" className="absolute -bottom-px -right-px h-3 w-3 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-gray-950" />}
             </div>
             <div className="min-w-0 flex-1">
               <h2 className="truncate text-sm font-semibold text-gray-900 dark:text-white">
@@ -489,9 +690,22 @@ function Rightside({ selectedChat, setSelectedChat, onlineUsers = {}, onChatUpda
                   : isOtherUserOnline ? 'Active now' : 'Direct message'}
               </p>
             </div>
+            </HeaderIdentity>
+            {pinnedMessages.length > 0 && (
+              <button
+                type="button"
+                onClick={() => { setUserInfo(false); setShowPinned((open) => !open); }}
+                aria-label={`Pinned messages, ${pinnedMessages.length}`}
+                aria-expanded={showPinned}
+                title="Pinned messages"
+                className={`flex h-9 shrink-0 items-center justify-center gap-1 rounded-full px-2.5 text-xs font-semibold transition hover:bg-gray-100 dark:hover:bg-gray-800 ${showPinned ? 'bg-gray-100 text-[#167b95] dark:bg-gray-800 dark:text-[#8cdef2]' : 'text-gray-500 dark:text-gray-300'}`}
+              >
+                <FiBookmark aria-hidden="true" />{pinnedMessages.length}
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => setUserInfo((open) => !open)}
+              onClick={() => { setShowPinned(false); setUserInfo((open) => !open); }}
               aria-label={userinfo ? 'Close conversation details' : 'Conversation details'}
               aria-expanded={userinfo}
               className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-gray-500 transition hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-white"
@@ -500,19 +714,68 @@ function Rightside({ selectedChat, setSelectedChat, onlineUsers = {}, onChatUpda
             </button>
           </header>
 
+          {(showPinned || userinfo) && (
+            <button
+              type="button"
+              tabIndex={-1}
+              aria-hidden="true"
+              onClick={() => { setShowPinned(false); setUserInfo(false); }}
+              className="absolute inset-x-0 bottom-0 top-[66px] z-10 cursor-default"
+            />
+          )}
+
+          {showPinned && (
+            <aside aria-label="Pinned messages" className="scrollbar-hide absolute right-0 top-[66px] z-20 max-h-[calc(100%-66px)] w-full max-w-xs overflow-y-auto border-l border-gray-200 bg-white p-4 shadow-xl dark:border-gray-800 dark:bg-gray-900">
+              <h3 className="mb-3 text-sm font-semibold">Pinned messages</h3>
+              <ul className="space-y-2">
+                {pinnedMessages.map((item) => {
+                  const senderId = item.senderId?._id || item.senderId;
+                  const mine = String(senderId) === String(userDetails?._id);
+                  const sender = mine ? 'You' : (participants.find((member) => String(member._id) === String(senderId))?.username || item.senderId?.username || 'Member');
+                  const preview = item.content || (item.image ? 'Photo' : item.audio ? 'Voice message' : '');
+                  return (
+                    <li key={item._id} className="rounded-lg border border-gray-200 dark:border-gray-700">
+                      <button type="button" onClick={() => jumpToMessage(item._id)} className="block w-full rounded-t-lg px-3 py-2 text-left hover:bg-gray-50 dark:hover:bg-gray-800">
+                        <span className="flex items-center justify-between gap-2 text-xs">
+                          <b className="truncate text-[#167b95] dark:text-[#8cdef2]">{sender}</b>
+                          {item.createdAt && <time dateTime={item.createdAt} className="shrink-0 text-gray-500 dark:text-gray-400">{new Date(item.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric' })}</time>}
+                        </span>
+                        <span className="mt-1 line-clamp-3 block break-words text-sm text-gray-800 dark:text-gray-100">{preview}</span>
+                      </button>
+                      <button type="button" onClick={() => handleMessagePin(item)} className="w-full rounded-b-lg border-t border-gray-100 px-3 py-1.5 text-left text-xs font-semibold text-gray-500 hover:text-red-600 dark:border-gray-800 dark:text-gray-400 dark:hover:text-red-400">
+                        Unpin
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </aside>
+          )}
+
           {userinfo && (
             <aside className="scrollbar-hide absolute right-0 top-[66px] z-20 max-h-[calc(100%-66px)] w-full max-w-xs overflow-y-auto border-l border-gray-200 bg-white p-4 shadow-xl dark:border-gray-800 dark:bg-gray-900">
-              <h3 className="mb-3 text-sm font-semibold">{isGroupChat ? 'Group members' : 'Contact'}</h3>
+              {isGroupChat && <h3 className="mb-3 text-sm font-semibold">Group members</h3>}
               <div className="space-y-3">
-                {participants.map((member) => (
+                {isGroupChat && participants.map((member) => (
                   <div key={member._id} className="flex items-center gap-3">
-                    <img src={member.profile || userImg} alt="" className="h-9 w-9 rounded-full object-cover" />
-                    <div className="min-w-0">
+                    <img src={member.profile || userImg} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" />
+                    <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium">{member.username || 'Member'}</p>
                       {String(selectedChat.groupAdmin?._id || selectedChat.groupAdmin) === String(member._id) && isGroupChat && (
                         <p className="text-xs text-gray-500">Group admin</p>
                       )}
                     </div>
+                    {isGroupAdmin && String(member._id) !== String(userDetails?._id) && (
+                      <button
+                        type="button"
+                        onClick={() => setDialog({ type: 'removeMember', member })}
+                        aria-label={`Remove ${member.username || 'member'}`}
+                        title="Remove from group"
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-gray-400 transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/30"
+                      >
+                        <FiX aria-hidden="true" />
+                      </button>
+                    )}
                   </div>
                 ))}
               </div>
@@ -555,6 +818,26 @@ function Rightside({ selectedChat, setSelectedChat, onlineUsers = {}, onChatUpda
                   )}
                 </div>
               )}
+              <div className={`space-y-1 ${isGroupChat ? 'mt-5 border-t border-gray-200 pt-4 dark:border-gray-800' : ''}`}>
+                <button type="button" onClick={() => setDialog({ type: 'clear' })} className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm text-gray-800 hover:bg-gray-100 dark:text-gray-100 dark:hover:bg-gray-800">
+                  <FiTrash2 aria-hidden="true" />Clear chat
+                </button>
+                {isGroupChat && (
+                  <button type="button" onClick={() => setDialog({ type: 'leave' })} className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/30">
+                    <FiLogOut aria-hidden="true" />Leave group
+                  </button>
+                )}
+                {!isGroupChat && otherUser && (
+                  <>
+                    <button type="button" onClick={() => setDialog({ type: blockedByMe ? 'unblock' : 'block' })} className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/30">
+                      <FiSlash aria-hidden="true" />{blockedByMe ? 'Unblock user' : 'Block user'}
+                    </button>
+                    <button type="button" onClick={() => setDialog({ type: 'report' })} className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/30">
+                      <FiFlag aria-hidden="true" />Report user
+                    </button>
+                  </>
+                )}
+              </div>
             </aside>
           )}
 
@@ -599,7 +882,8 @@ function Rightside({ selectedChat, setSelectedChat, onlineUsers = {}, onChatUpda
                   onPointerCancel={clearMessageLongPress}
                   onPointerLeave={clearMessageLongPress}
                   onPointerMove={clearMessageLongPress}
-                  className={`relative flex w-full min-w-0 select-none flex-col ${isMine ? 'items-end' : 'items-start'}`}
+                  id={`msg-${msg._id}`}
+                  className={`relative flex w-full min-w-0 select-none flex-col rounded-xl transition-shadow duration-500 ${isMine ? 'items-end' : 'items-start'} ${highlightId === msg._id ? 'ring-2 ring-[#66c2dd] ring-offset-4 ring-offset-transparent' : ''}`}
                 >
                   <div className={`flex w-full max-w-full items-end gap-2 ${isMine ? 'flex-row-reverse' : ''}`}>
                     {selectionMode && (
@@ -630,6 +914,7 @@ function Rightside({ selectedChat, setSelectedChat, onlineUsers = {}, onChatUpda
                               <p className="whitespace-pre-wrap text-sm leading-relaxed">{msg.content}</p>
                             </button>
                           )}
+                          {msg.edited && <span className={`mt-0.5 px-1 text-[10px] text-gray-500 dark:text-gray-400 ${isMine ? 'self-end' : 'self-start'}`}>edited</span>}
                           {msg.image && (
                             <button
                               type="button"
@@ -700,6 +985,16 @@ function Rightside({ selectedChat, setSelectedChat, onlineUsers = {}, onChatUpda
                 <button type="button" onClick={() => { setReplyToMessage(activeMenuMessage); setActiveMessageMenuId(null); }} className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm text-gray-800 hover:bg-gray-100 dark:text-gray-100 dark:hover:bg-gray-800"><FiCornerUpLeft aria-hidden="true" />Reply</button>
                 <button type="button" onClick={() => handleMessagePin(activeMenuMessage)} className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm text-gray-800 hover:bg-gray-100 dark:text-gray-100 dark:hover:bg-gray-800"><FiBookmark aria-hidden="true" />{activeMenuMessage.isPinned ? 'Unpin message' : 'Pin message'}</button>
                 <button type="button" onClick={() => { setSelectionMode(true); setSelectedMessageIds([activeMenuMessage._id]); setActiveMessageMenuId(null); }} className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm text-gray-800 hover:bg-gray-100 dark:text-gray-100 dark:hover:bg-gray-800">Select messages</button>
+                {String(activeMenuMessage.senderId?._id || activeMenuMessage.senderId) === String(userDetails?._id) && canEditOwnMessage(activeMenuMessage) && (
+                  <button type="button" onClick={() => startEdit(activeMenuMessage)} className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm text-gray-800 hover:bg-gray-100 dark:text-gray-100 dark:hover:bg-gray-800">
+                    <FiEdit2 aria-hidden="true" />Edit
+                  </button>
+                )}
+                {String(activeMenuMessage.senderId?._id || activeMenuMessage.senderId) !== String(userDetails?._id) && !activeMenuMessage.deletedForEveryone && (
+                  <button type="button" onClick={() => { setDialog({ type: 'report', message: activeMenuMessage }); setActiveMessageMenuId(null); }} className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm text-gray-800 hover:bg-gray-100 dark:text-gray-100 dark:hover:bg-gray-800">
+                    <FiFlag aria-hidden="true" />Report message
+                  </button>
+                )}
                 <button type="button" onClick={() => handleDeleteMessages([activeMenuMessage._id], 'me')} className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40"><FiTrash2 aria-hidden="true" />Delete for you</button>
                 {String(activeMenuMessage.senderId?._id || activeMenuMessage.senderId) === String(userDetails?._id) && !activeMenuMessage.deletedForEveryone && (
                   <button type="button" onClick={() => handleDeleteMessages([activeMenuMessage._id], 'everyone')} className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40"><FiTrash2 aria-hidden="true" />Unsend</button>
@@ -708,7 +1003,31 @@ function Rightside({ selectedChat, setSelectedChat, onlineUsers = {}, onChatUpda
             </>
           ), document.body)}
 
+          {chatLocked ? (
+            <div className="shrink-0 border-t border-gray-200 bg-white px-4 py-5 text-center dark:border-gray-800 dark:bg-gray-950" role="status">
+              <p className="text-sm font-semibold text-gray-900 dark:text-white">
+                {blockedByMe ? `You blocked ${otherUser?.username || 'this user'}` : "You can't reply to this conversation"}
+              </p>
+              <p className="mx-auto mt-1 max-w-xs text-xs text-gray-500 dark:text-gray-400">
+                {blockedByMe ? "You can't message each other in this chat. Unblock to start messaging again." : "You can't send messages in this chat right now."}
+              </p>
+              {blockedByMe && (
+                <button type="button" onClick={() => setDialog({ type: 'unblock' })} className="mt-3 rounded-md px-3 py-1.5 text-sm font-semibold text-sky-600 hover:bg-sky-50 hover:text-sky-700 focus-visible:outline-2 focus-visible:outline-sky-500 dark:text-sky-400 dark:hover:bg-sky-950/40 dark:hover:text-sky-300">
+                  Unblock
+                </button>
+              )}
+            </div>
+          ) : (
           <form onSubmit={handleSendMessage} className="shrink-0 border-t border-gray-200 bg-white p-3 dark:border-gray-800 dark:bg-gray-950 sm:px-5">
+            {editingMessage && (
+              <div className="mb-3 flex items-center justify-between gap-3 rounded-lg border-l-2 border-amber-500 bg-gray-50 px-3 py-2 dark:bg-gray-900">
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-amber-600 dark:text-amber-400">Editing message</p>
+                  <p className="truncate text-xs text-gray-500 dark:text-gray-400">{editingMessage.content}</p>
+                </div>
+                <button type="button" onClick={cancelEdit} aria-label="Cancel edit" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-gray-500 hover:bg-gray-200 dark:hover:bg-gray-800"><FiX aria-hidden="true" /></button>
+              </div>
+            )}
             {replyToMessage && (
               <div className="mb-3 flex items-center justify-between gap-3 rounded-lg border-l-2 border-[#167b95] bg-gray-50 px-3 py-2 dark:bg-gray-900">
                 <div className="min-w-0">
@@ -738,7 +1057,7 @@ function Rightside({ selectedChat, setSelectedChat, onlineUsers = {}, onChatUpda
               <button
                 type="button"
                 onClick={() => imageInputRef.current?.click()}
-                disabled={sending || isRecording}
+                disabled={sending || isRecording || Boolean(editingMessage)}
                 aria-label="Attach image"
                 title="Attach image"
                 className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-gray-500 transition hover:bg-gray-100 hover:text-[#167b95] disabled:opacity-50 dark:text-gray-300 dark:hover:bg-gray-800"
@@ -748,7 +1067,7 @@ function Rightside({ selectedChat, setSelectedChat, onlineUsers = {}, onChatUpda
               <button
                 type="button"
                 onClick={handleToggleRecording}
-                disabled={sending || Boolean(selectedImage)}
+                disabled={sending || Boolean(selectedImage) || Boolean(editingMessage)}
                 aria-label={isRecording ? 'Stop and send voice note' : 'Record voice note'}
                 title={isRecording ? 'Stop and send voice note' : 'Record voice note'}
                 className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition disabled:opacity-50 ${isRecording ? 'bg-red-100 text-red-600 dark:bg-red-950/50' : 'text-gray-500 hover:bg-gray-100 hover:text-[#167b95] dark:text-gray-300 dark:hover:bg-gray-800'}`}
@@ -758,7 +1077,7 @@ function Rightside({ selectedChat, setSelectedChat, onlineUsers = {}, onChatUpda
               <textarea
                 rows={1}
                 value={message}
-                maxLength={5000}
+                maxLength={editingMessage ? 4000 : 5000}
                 disabled={isRecording}
                 onChange={handleTyping}
                 onKeyDown={(event) => {
@@ -778,6 +1097,51 @@ function Rightside({ selectedChat, setSelectedChat, onlineUsers = {}, onChatUpda
               </button>
             </div>
           </form>
+          )}
+
+          {dialog?.type === 'removeMember' && (
+            <ConfirmDialog
+              title={`Remove ${dialog.member?.username || 'member'}?`}
+              body="They will no longer receive messages from this group. They can be added again later."
+              confirmLabel="Remove"
+              danger
+              busy={dialogBusy}
+              onConfirm={confirmRemoveMember}
+              onCancel={closeDialog}
+            />
+          )}
+          {dialog?.type === 'leave' && (
+            <ConfirmDialog
+              title="Leave this group?"
+              body={isGroupAdmin
+                ? 'You will stop receiving messages from this group. Another member will become the admin.'
+                : 'You will stop receiving messages from this group.'}
+              confirmLabel="Leave group"
+              danger
+              busy={dialogBusy}
+              onConfirm={confirmLeaveGroup}
+              onCancel={closeDialog}
+            />
+          )}
+          {dialog?.type === 'clear' && (
+            <ConfirmDialog title="Clear this chat?" body="This removes the existing messages for you only. Other people in the chat keep theirs." confirmLabel="Clear chat" danger busy={dialogBusy} onConfirm={confirmClear} onCancel={closeDialog} />
+          )}
+          {(dialog?.type === 'block' || dialog?.type === 'unblock') && (
+            <ConfirmDialog
+              title={dialog.type === 'block' ? `Block ${otherUser?.username || 'this user'}?` : `Unblock ${otherUser?.username || 'this user'}?`}
+              body={dialog.type === 'block'
+                ? "You won't be able to message each other, and any connection between you will be removed."
+                : 'You will be able to message each other again, unless they have blocked you too.'}
+              confirmLabel={dialog.type === 'block' ? 'Block' : 'Unblock'}
+              danger={dialog.type === 'block'}
+              busy={dialogBusy}
+              onConfirm={confirmBlockToggle}
+              onCancel={closeDialog}
+            />
+          )}
+          {dialog?.type === 'report' && (
+            <ReportDialog title={dialog.message ? 'Report this message' : `Report ${otherUser?.username || 'user'}`} busy={dialogBusy} error={dialogError} onSubmit={submitReport} onCancel={closeDialog} />
+          )}
         </>
       ) : (
         <div className="flex h-full flex-col items-center justify-center px-6 text-center text-gray-500">

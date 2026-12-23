@@ -1,380 +1,217 @@
-import React from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { FaReact } from "react-icons/fa";
-import { IoLogoJavascript } from "react-icons/io5";
-import { MdOutlineNavigateNext } from "react-icons/md";
-import { useState } from 'react';
-import { useEffect } from 'react';
-import { IoIosArrowBack } from "react-icons/io";
-import html from '../../assets/htmlcss.png'
-import { FaJava } from "react-icons/fa6";
-import { addLanguage } from '../../services/allAPI';
+import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { IoLogoJavascript } from 'react-icons/io5'
+import { FaJava, FaPython } from 'react-icons/fa6'
+import { FiCheck, FiArrowRight, FiCamera, FiEdit3 } from 'react-icons/fi'
+import { addLanguage } from '../../services/allAPI'
 
+// Programming languages a member can follow. The value is what the feed route and the API use.
+const LANGUAGES = [
+  { value: 'javascript', label: 'JavaScript', hint: 'Web apps, browsers and servers', Icon: IoLogoJavascript, tone: 'text-yellow-300 bg-yellow-400/10' },
+  { value: 'python', label: 'Python', hint: 'Scripting, data and backend', Icon: FaPython, tone: 'text-sky-400 bg-sky-400/10' },
+  { value: 'java', label: 'Java', hint: 'Backend systems and Android', Icon: FaJava, tone: 'text-orange-400 bg-orange-400/10' },
+]
+
+// Values must match ONBOARDING_GOALS in the backend
+const GOALS = [
+  { value: 'learn-basics', label: 'Learn the basics' },
+  { value: 'fix-bugs', label: 'Get unstuck on a bug' },
+  { value: 'share-projects', label: 'Share my projects' },
+  { value: 'study-buddy', label: 'Find a study buddy' },
+  { value: 'interviews', label: 'Prepare for interviews' },
+  { value: 'help-others', label: 'Help others' },
+]
+
+const STEP_COUNT = 3
+
+function LanguageCard({ option, checked, onSelect }) {
+  const Logo = option.Icon
+  return (
+    <label
+      htmlFor={`lang-${option.value}`}
+      className={`relative flex items-center gap-4 rounded-xl border-2 p-4 cursor-pointer select-none transition-all duration-200
+        ${checked ? 'border-blue-500 bg-blue-500/10' : 'border-transparent bg-gray-700/40 hover:bg-gray-700'}
+        has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-blue-400`}
+    >
+      <span className={`grid place-items-center w-12 h-12 rounded-lg shrink-0 ${option.tone}`}>
+        <Logo className="text-3xl" />
+      </span>
+      <span className="flex flex-col leading-tight min-w-0">
+        <span className="text-white font-semibold">{option.label}</span>
+        <small className="text-gray-400">{option.hint}</small>
+      </span>
+      <span className={`ml-auto grid place-items-center w-6 h-6 rounded-full shrink-0 border-2 transition-colors
+        ${checked ? 'bg-blue-500 border-blue-500 text-white' : 'border-gray-500 text-transparent'}`}>
+        <FiCheck className="text-sm" />
+      </span>
+      <input
+        type="radio"
+        name="language"
+        id={`lang-${option.value}`}
+        value={option.value}
+        checked={checked}
+        onChange={onSelect}
+        className="sr-only"
+      />
+    </label>
+  )
+}
 
 function Language() {
-
-  const [steps, setSteps] = useState(1)
+  const [step, setStep] = useState(1)
   const [selected, setSelected] = useState('')
-  const [selectedLanguage, setSelectedLanguage] = useState('')
-  const [userDetails, setUserDetails] = useState()
-
+  const [goals, setGoals] = useState([])
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
   const navigate = useNavigate()
 
-  //handle language selection
+  // someone who already chose a language goes straight to their feed
   useEffect(() => {
-    const storedUser = sessionStorage.getItem("userDetails");
-
-    if (!storedUser) return;
-
-    const userDetails = JSON.parse(storedUser);
-
-    if (userDetails?.selectedLanguage) {
-      navigate(`/user/${userDetails.selectedLanguage}/feed`);
+    try {
+      const user = JSON.parse(sessionStorage.getItem('userDetails') || 'null')
+      if (user?.selectedLanguage) navigate(`/user/${user.selectedLanguage}/feed`)
+    } catch {
+      // unreadable stored user: stay on this page
     }
-  }, [navigate]);
+  }, [navigate])
 
+  const toggleGoal = (value) => setGoals((current) => (current.includes(value) ? current.filter((goal) => goal !== value) : [...current, value]))
 
-
-  const handleSave = async (language) => {
-    if (!language) return;
-
-    else {
-      sessionStorage.setItem("selectedLanguage", language)
-      const token = sessionStorage.getItem("token")
-      const reqHeader = {
-        Authorization: `Bearer ${token}`
-      }
-
-      try {
-        if (token) {
-
-          const response = await addLanguage({ selectedLanguage: language }, reqHeader)
-          console.log(response);
-          const updatedUser = { ...userDetails, selectedLanguage: language }
-          setUserDetails(updatedUser)
-          sessionStorage.setItem("userDetails", JSON.stringify(updatedUser))
-
-          navigate(`/user/${language}/feed`)
-        }
-
-      } catch (error) {
-        console.log(error);
-      }
+  // the language and goals are saved together when step 2 ends
+  const save = async (chosenGoals) => {
+    const token = sessionStorage.getItem('token')
+    if (saving) return
+    if (!token) { setError('Your session has ended. Please log in again.'); return }
+    setSaving(true)
+    setError('')
+    try {
+      const response = await addLanguage({ selectedLanguage: selected, goals: chosenGoals }, { Authorization: `Bearer ${token}` })
+      if (response?.response || (response?.status && response.status >= 400)) throw new Error('save failed')
+      const stored = JSON.parse(sessionStorage.getItem('userDetails') || '{}')
+      sessionStorage.setItem('userDetails', JSON.stringify({ ...stored, selectedLanguage: selected, goals: chosenGoals }))
+      sessionStorage.setItem('selectedLanguage', selected)
+      setStep(3)
+    } catch {
+      setError('We could not save your choice. Please try again.')
     }
+    setSaving(false)
   }
 
-  useEffect(() => {
-    const userData = sessionStorage.getItem("userDeatils")
-    if (userData) {
-      setUserDetails(JSON.parse(userData))
-    }
-  })
+  const chosen = LANGUAGES.find((option) => option.value === selected)
+
+  const goNext = () => {
+    if (step === 1 && selected) { setError(''); setStep(2) }
+    else if (step === 2) save(goals)
+    else if (step === 3) navigate(`/user/${selected}/feed`)
+  }
+  const skipGoals = () => save([])
+
+  const nextDisabled = (step === 1 && !selected) || saving
+  const nextLabel = saving
+    ? 'Saving…'
+    : step === 1 ? <>Continue <FiArrowRight /></>
+      : step === 2 ? <>Continue <FiArrowRight /></> : 'Go to my feed'
+
   return (
-    <div>
-
-      <div className='bg-[#010336] min-h-screen pt-10'>
-
-        <div className="flex items-center justify-center">
-          <div
-            className="feature w-[450px]  px-8 py-5 bg-gray-800 rounded-lg shadow-[0px_0px_20px_rgba(0,0,0,0.3)]"
-          >
-            {steps == 1 &&
-              <div className='flex flex-col gap-5'>
-                <h2 className="text-xl font-semibold mb-2 text-white select-none">🚀 Explore Development Paths</h2>
-                <h4 className="text-md font-semibold mb-2 text-white select-none ">
-                  Choose a direction and discover content, projects, and discussions tailored to your tech stack.
-                </h4>
-                <div className="flex justify-center">
-                  <img src="https://i.pinimg.com/736x/4d/88/30/4d8830645a1f2ad3b463c8156884c491.jpg" width={'330px'} className='rounded-md' alt="" />
-                </div>
-                <label
-                  for="frontend"
-                  name="status"
-                  className="font-medium h-16 relative hover:bg-gray-700 transition-all duration-300 flex items-center px-5 gap-3 rounded-lg has-[:checked]:text-blue-400 has-[:checked]:bg-gray-700 has-[:checked]:ring-blue-500 has-[:checked]:ring-2 select-none cursor-pointer"
-                >
-                  <div className="w-5 fill-current text-blue-400">
-                    <img src="https://cdn-icons-png.flaticon.com/512/11544/11544532.png" alt="" />
-                  </div>
-                  <span className="text-white">Frontend</span>
-                  <input
-                    type="radio"
-                    name="status"
-                    className="peer/react w-4 h-4 absolute accent-blue-400 right-5 transition-all duration-300"
-                    id="frontend"
-                    value='frontend'
-                    onChange={(e) => { setSelected(e.target.value) }}
-                  />
-                  <span
-                    className="absolute right-5 w-4 h-4 rounded-full border-2 border-gray-400 peer-checked/react:border-blue-400 peer-checked/react:bg-blue-400 transition-all duration-300"
-                  ></span>
-                </label>
-                <label
-                  for="backend"
-                  className="font-medium h-16 relative hover:bg-gray-700 transition-all duration-300 flex items-center px-5 gap-3 rounded-lg has-[:checked]:text-blue-400 has-[:checked]:bg-gray-700 has-[:checked]:ring-blue-500 has-[:checked]:ring-2 select-none cursor-pointer"
-                >
-                  <div className="w-5">
-
-                    <img src="https://cdn-icons-png.flaticon.com/512/8099/8099229.png" alt="" />
-                  </div>
-                  <span className="text-white">Backend</span>
-                  <input
-                    type="radio"
-                    name="status"
-                    className="peer/css w-4 h-4 absolute accent-blue-400 right-5 transition-all duration-300"
-                    id="backend"
-                    value='backend'
-                    onChange={(e) => { setSelected(e.target.value) }}
-                  />
-                  <span
-                    className="absolute right-5 w-4 h-4 rounded-full border-2 border-gray-400 peer-checked/css:border-blue-400 peer-checked/css:bg-blue-400 transition-all duration-300"
-                  ></span>
-                </label>
-                <label
-                  for="fullstack"
-                  name="status"
-                  className="font-medium h-16 relative hover:bg-gray-700 transition-all duration-300 flex items-center px-5 gap-3 rounded-lg has-[:checked]:text-blue-400 has-[:checked]:bg-gray-700 has-[:checked]:ring-blue-500 has-[:checked]:ring-2 select-none cursor-pointer"
-                >
-                  <div className="w-5 ">
-                    <img src="https://cdn-icons-png.flaticon.com/512/10329/10329676.png" alt="" />
-                  </div>
-                  <span className="text-white">Full Stack</span>
-                  <input
-                    type="radio"
-                    name="status"
-                    class="peer/js w-4 h-4 absolute accent-blue-400 right-5 transition-all duration-300"
-                    id="fullstack"
-                    value='fullstack'
-                    onChange={(e) => { setSelected(e.target.value) }}
-                  />
-                  <span
-                    className="absolute right-5 w-4 h-4 rounded-full border-2 border-gray-400 peer-checked/js:border-blue-400 peer-checked/js:bg-blue-400 transition-all duration-300"
-                  ></span>
-                </label>
-                <div className="flex justify-end me-5">
-                  <button className={`mt-4 px-4 py-2 text-white rounded flex items-center font-bold
-              ${selected ? "bg-blue-600 hover:bg-blue-700" : "bg-gray-400 cursor-not-allowed"}
-            `}
-                    disabled={!selected}
-                    onClick={() => { setSteps(2) }}>Next <MdOutlineNavigateNext /></button>
-                </div>
-              </div>
-            }
-            {steps == 2 &&
-              (
-                <>
-                  {selected == 'frontend' && (
-                    <>
-                      <button className="flex justify-start items-center text-white rounded  font-bold"
-                        onClick={() => setSteps(1)}><IoIosArrowBack className='text-2xl' /></button>
-                      <div className="flex flex-col gap-3 px-5">
-                        <h2 className="text-xl font-bold mb-2 text-white select-none mt-5">Choose One</h2>
-
-                        <label
-                          for="htmlcss"
-                          name="status"
-                          className="font-medium h-16 relative hover:bg-gray-700 transition-all duration-300 flex items-center px-5 gap-3 rounded-lg has-[:checked]:text-blue-400 has-[:checked]:bg-gray-700 has-[:checked]:ring-blue-500 has-[:checked]:ring-2 select-none cursor-pointer"
-                        >
-                          <div className="w-6 ">
-                            <img src={html} alt="" />
-                          </div>
-                          <span className="text-white">HTML & CSS</span>
-                          <input
-                            type="radio"
-                            name="status"
-                            className="peer/react w-4 h-4 absolute accent-blue-400 right-5 transition-all duration-300"
-                            id="htmlcss"
-                            value='htmlcss'
-                            onChange={(e) => { setSelectedLanguage(e.target.value) }}
-                          />
-                          <span
-                            className="absolute right-5 w-4 h-4 rounded-full border-2 border-gray-400 peer-checked/react:border-blue-400 peer-checked/react:bg-blue-400 transition-all duration-300"
-                          ></span>
-                        </label>
-                        <label
-                          for="javascript"
-                          className="font-medium h-16 relative hover:bg-gray-700 transition-all duration-300 flex items-center px-5 gap-3 rounded-lg has-[:checked]:text-blue-400 has-[:checked]:bg-gray-700 has-[:checked]:ring-blue-500 has-[:checked]:ring-2 select-none cursor-pointer"
-                        >
-                          <div className="w-6">
-                            <IoLogoJavascript className='text-yellow-300' />
-                          </div>
-                          <span className="text-white">JavaScript</span>
-                          <input
-                            type="radio"
-                            name="status"
-                            className="peer/css w-4 h-4 absolute accent-blue-400 right-5 transition-all duration-300"
-                            id="javascript"
-                            value='javascript'
-                            onChange={(e) => { setSelectedLanguage(e.target.value) }}
-                          />
-                          <span
-                            className="absolute right-5 w-4 h-4 rounded-full border-2 border-gray-400 peer-checked/css:border-blue-400 peer-checked/css:bg-blue-400 transition-all duration-300"
-                          ></span>
-                        </label>
-                        <label
-                          for="react"
-                          name="status"
-                          className="font-medium h-16 relative hover:bg-gray-700 transition-all duration-300 flex items-center px-5 gap-3 rounded-lg has-[:checked]:text-blue-400 has-[:checked]:bg-gray-700 has-[:checked]:ring-blue-500 has-[:checked]:ring-2 select-none cursor-pointer"
-                        >
-                          <div className="w-6 ">
-                            <FaReact className='text-blue-400' />
-                          </div>
-                          <span className="text-white">React</span>
-                          <input
-                            type="radio"
-                            name="status"
-                            class="peer/js w-4 h-4 absolute accent-blue-400 right-5 transition-all duration-300"
-                            id="react"
-                            value='react'
-                            onChange={(e) => { setSelectedLanguage(e.target.value) }}
-                          />
-                          <span
-                            className="absolute right-5 w-4 h-4 rounded-full border-2 border-gray-400 peer-checked/js:border-blue-400 peer-checked/js:bg-blue-400 transition-all duration-300"
-                          ></span>
-                        </label>
-                        <div className="flex justify-end m-5">
-                          <button className={`mt-4 px-4 py-2 text-white rounded flex items-center font-bold
-              ${selectedLanguage ? "bg-blue-600 hover:bg-blue-700" : "bg-gray-400 cursor-not-allowed"}
-            `}
-                            disabled={!selectedLanguage}
-                            onClick={() => handleSave(selectedLanguage)}>Save</button>
-                        </div>
-                      </div>
-
-                    </>
-                  )}
-                  {selected == 'backend' && (
-                    <>
-                      <button className="flex justify-start items-center text-white rounded  font-bold"
-                        onClick={() => setSteps(1)}><IoIosArrowBack className='text-2xl' /></button>
-                      <div className="flex flex-col gap-3 px-5">
-                        <h2 className="text-xl font-bold mb-2 text-white select-none mt-5">Choose One</h2>
-
-                        <label
-                          for="java"
-                          name="status"
-                          className="font-medium h-16 relative hover:bg-gray-700 transition-all duration-300 flex items-center px-5 gap-3 rounded-lg has-[:checked]:text-blue-400 has-[:checked]:bg-gray-700 has-[:checked]:ring-blue-500 has-[:checked]:ring-2 select-none cursor-pointer"
-                        >
-                          <div className="w-7">
-                            <img src="https://image2url.com/r2/default/images/1770647354447-ec167760-c88c-45d2-9d59-c6344077bff1.png"  alt="" />
-                          </div>
-                          <span className="text-white">Java</span>
-                          <input
-                            type="radio"
-                            name="status"
-                            className="peer/react w-4 h-4 absolute accent-blue-400 right-5 transition-all duration-300"
-                            id="java"
-                            value='java'
-                            onChange={(e) => { setSelectedLanguage(e.target.value) }}
-                          />
-                          <span
-                            className="absolute right-5 w-4 h-4 rounded-full border-2 border-gray-400 peer-checked/react:border-blue-400 peer-checked/react:bg-blue-400 transition-all duration-300"
-                          ></span>
-                        </label>
-                        <label
-                          for="java"
-                          className="font-medium h-16 relative hover:bg-gray-700 transition-all duration-300 flex items-center px-5 gap-3 rounded-lg has-[:checked]:text-blue-400 has-[:checked]:bg-gray-700 has-[:checked]:ring-blue-500 has-[:checked]:ring-2 select-none cursor-pointer"
-                        >
-                          <div className="w-7">
-                            <img src="https://image2url.com/r2/default/images/1770647456762-59a84992-d3a8-4d81-96e0-2f81c47bd0d8.png" alt="" />
-                          </div>
-                          <span className="text-white">Python</span>
-                          <input
-                            type="radio"
-                            name="status"
-                            className="peer/css w-4 h-4 absolute accent-blue-400 right-5 transition-all duration-300"
-                            id="python"
-                            value='python'
-                            onChange={(e) => { setSelectedLanguage(e.target.value) }}
-                          />
-                          <span
-                            className="absolute right-5 w-4 h-4 rounded-full border-2 border-gray-400 peer-checked/css:border-blue-400 peer-checked/css:bg-blue-400 transition-all duration-300"
-                          ></span>
-                        </label>
-                        <label
-                          for="node.js"
-                          name="status"
-                          className="font-medium h-16 relative hover:bg-gray-700 transition-all duration-300 flex items-center px-5 gap-3 rounded-lg has-[:checked]:text-blue-400 has-[:checked]:bg-gray-700 has-[:checked]:ring-blue-500 has-[:checked]:ring-2 select-none cursor-pointer"
-                        >
-                          <div className="w-7 ">
-                           <img src="https://image2url.com/r2/default/images/1770647567403-2442ec1b-c8b1-4519-abc6-a29822f0baa9.png" alt="" />
-                          </div>
-                          <span className="text-white">Node.js</span>
-                          <input
-                            type="radio"
-                            name="status"
-                            class="peer/js w-4 h-4 absolute accent-blue-400 right-5 transition-all duration-300"
-                            id="node.js"
-                            value='node.js'
-                            onChange={(e) => { setSelectedLanguage(e.target.value) }}
-                          />
-                          <span
-                            className="absolute right-5 w-4 h-4 rounded-full border-2 border-gray-400 peer-checked/js:border-blue-400 peer-checked/js:bg-blue-400 transition-all duration-300"
-                          ></span>
-                        </label>
-                        <div className="flex justify-end m-5">
-                          <button className={`mt-4 px-4 py-2 text-white rounded flex items-center font-bold
-              ${selectedLanguage ? "bg-blue-600 hover:bg-blue-700" : "bg-gray-400 cursor-not-allowed"}
-            `}
-                            disabled={!selectedLanguage}
-                            onClick={() => handleSave(selectedLanguage)}>Save</button>
-                        </div>
-                      </div>
-
-                    </>
-                  )}
-                  {
-                    selected == 'fullstack' && <>
-                      <button className="flex justify-start items-center text-white rounded  font-bold"
-                        onClick={() => setSteps(1)}><IoIosArrowBack className='text-2xl' /></button>
-                      <div className="flex flex-col gap-3 px-5">
-                        <h2 className="text-xl font-bold mb-2 text-white select-none mt-5">Choose One</h2>
-
-                        <label
-                          for="mern"
-                          name="status"
-                          className="font-medium h-16 relative hover:bg-gray-700 transition-all duration-300 flex items-center px-5 gap-3 rounded-lg has-[:checked]:text-blue-400 has-[:checked]:bg-gray-700 has-[:checked]:ring-blue-500 has-[:checked]:ring-2 select-none cursor-pointer"
-                        >
-                          <div className="w-6 ">
-                            <img src="https://image2url.com/r2/default/images/1770647810936-cb18c5b3-cfb9-4696-a894-8925e4f2e0d7.png" alt="" />
-                          </div>
-                          <span className="text-white">MERN</span>
-                          <input
-                            type="radio"
-                            name="status"
-                            className="peer/react w-4 h-4 absolute accent-blue-400 right-5 transition-all duration-300"
-                            id="mern"
-                            value='MERN'
-                            onChange={(e) => { setSelectedLanguage(e.target.value) }}
-                          />
-                          <span
-                            className="absolute right-5 w-4 h-4 rounded-full border-2 border-gray-400 peer-checked/react:border-blue-400 peer-checked/react:bg-blue-400 transition-all duration-300"
-                          ></span>
-                        </label>
-
-                        <div className="flex justify-end m-5">
-                          <button className={`mt-4 px-4 py-2 text-white rounded flex items-center font-bold
-              ${selectedLanguage ? "bg-blue-600 hover:bg-blue-700" : "bg-gray-400 cursor-not-allowed"}
-            `}
-                            disabled={!selectedLanguage}
-                            onClick={() => handleSave(selectedLanguage)}>Save</button>
-                        </div>
-                      </div>
-
-                    </>
-                  }
-                </>
-              )
-
-            }
-
-
-          </div>
+    <div className="bg-[#010336] min-h-screen py-10 px-4 flex items-center justify-center">
+      <div className="w-full max-w-[520px] p-6 sm:p-8 bg-gray-800 rounded-2xl shadow-[0px_0px_24px_rgba(0,0,0,0.35)] flex flex-col gap-6 text-white">
+        <div className="flex items-center">
+          <span className="font-bold text-lg">LangNest</span>
+          <span className="ml-auto text-sm text-gray-400">Step {step} of {STEP_COUNT}</span>
+        </div>
+        <div className="flex gap-1.5" aria-hidden="true">
+          {Array.from({ length: STEP_COUNT }, (_, index) => (
+            <span key={index} className={`flex-1 h-1.5 rounded-full ${index < step ? 'bg-blue-500' : 'bg-gray-600'}`} />
+          ))}
         </div>
 
+        {step === 1 && (
+          <div className="flex flex-col gap-5">
+            <div>
+              <h1 className="text-2xl font-bold">What do you want to learn?</h1>
+              <p className="mt-2 text-gray-300">Pick a language and your feed fills with posts, projects and discussions about it.</p>
+            </div>
+            <div className="flex flex-col gap-3" role="radiogroup" aria-label="Programming language">
+              {LANGUAGES.map((option) => (
+                <LanguageCard
+                  key={option.value}
+                  option={option}
+                  checked={selected === option.value}
+                  onSelect={() => setSelected(option.value)}
+                />
+              ))}
+            </div>
+          </div>
+        )}
 
+        {step === 2 && (
+          <div className="flex flex-col gap-5">
+            <div>
+              <h1 className="text-2xl font-bold">What are you here for?</h1>
+              <p className="mt-2 text-gray-300">Choose any that fit. It helps us suggest people and posts. You can skip this.</p>
+            </div>
+            <div className="flex flex-wrap gap-2.5" role="group" aria-label="Your goals">
+              {GOALS.map(({ value, label }) => {
+                const on = goals.includes(value)
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => toggleGoal(value)}
+                    className={`min-h-11 px-4 rounded-full border-2 text-sm font-semibold transition-colors cursor-pointer
+                      ${on ? 'border-blue-500 bg-blue-500/20' : 'border-transparent bg-gray-700 hover:bg-gray-600'}`}
+                  >
+                    {label}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        )}
+
+        {step === 3 && (
+          <div className="flex flex-col gap-5">
+            <div>
+              <h1 className="text-2xl font-bold">You&apos;re set. Say hello.</h1>
+              <p className="mt-2 text-gray-300">Your {chosen?.label} feed is ready. Two small things help it feel alive.</p>
+            </div>
+            <div className="flex flex-col gap-2.5">
+              <button type="button" onClick={() => navigate('/user/editProfile')} className="flex items-center gap-3.5 bg-gray-700 hover:bg-gray-600 rounded-xl p-3.5 text-left cursor-pointer transition-colors">
+                <span className="grid place-items-center w-10 h-10 rounded-full bg-blue-700"><FiCamera /></span>
+                <span className="flex flex-col"><span className="font-semibold">Add a profile photo</span><small className="text-gray-400">People connect with faces</small></span>
+                <span className="ml-auto text-sm font-semibold text-blue-300">2 min</span>
+              </button>
+              <button type="button" onClick={() => navigate(`/user/${selected}/create-post`)} className="flex items-center gap-3.5 bg-gray-700 hover:bg-gray-600 rounded-xl p-3.5 text-left cursor-pointer transition-colors">
+                <span className="grid place-items-center w-10 h-10 rounded-full bg-emerald-700"><FiEdit3 /></span>
+                <span className="flex flex-col"><span className="font-semibold">Make your first post</span><small className="text-gray-400">Ask a question or share a snippet</small></span>
+                <span className="ml-auto text-sm font-semibold text-blue-300">1 min</span>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
+
+        <div className="flex items-center gap-3">
+          {step === 2 && (
+            <button type="button" onClick={() => setStep(1)} disabled={saving} className="min-h-11 px-4 rounded-lg text-gray-300 font-semibold hover:text-white cursor-pointer">Back</button>
+          )}
+          {step === 2 && (
+            <button type="button" onClick={skipGoals} disabled={saving} className="min-h-11 px-2 text-gray-400 font-semibold hover:text-white cursor-pointer">Skip</button>
+          )}
+          <button
+            type="button"
+            onClick={goNext}
+            disabled={nextDisabled}
+            className={`ml-auto min-h-12 px-6 rounded-lg text-white font-bold flex items-center gap-2 transition-colors
+              ${nextDisabled ? 'bg-gray-600 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-700 cursor-pointer'}`}
+          >
+            {nextLabel}
+          </button>
+        </div>
+        <p className="text-center text-xs text-gray-400">You can change all of this later in Settings.</p>
       </div>
-
-
     </div>
   )
 }

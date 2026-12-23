@@ -1,140 +1,58 @@
-import { useEffect, useState } from "react";
-import premium from "../../assets/premium.png";
+import { useState } from "react";
+import { toast, Toaster } from "sonner";
 import { createCheckoutSessionAPI } from "../../services/allAPI";
-import { loadStripe } from '@stripe/stripe-js';
+import PlanTable from "./premium/PlanTable";
+
+const PRICE_INR = 199 // must match unit_amount 19900 in Langnest-backend/controllers/paymentController.js
+const PRICE = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(PRICE_INR)
+
+// A broken or missing saved profile counts as a Free user
+const readIsPremium = () => {
+  try {
+    return Boolean(JSON.parse(sessionStorage.getItem("userDetails") || "{}")?.isPremium)
+  } catch {
+    return false
+  }
+}
 
 function Premium() {
-  const [token, setToken] = useState('')
+  const [isPremium] = useState(readIsPremium)
+  const [busy, setBusy] = useState(false)
 
   const handleUpgrade = async () => {
-
-    const stripe = await loadStripe('pk_test_51SprxqLkpHaMMlZoEgLQXNbTMxG9HWqDcVA7jMmt1spaLewbxQ6ogT6PgzlHSPkEttFSzQJImqbrKwjalF7Opvwu00nwexmxgj');
-    console.log(stripe);
-    const reqHeader = {
-      Authorization: `Bearer ${token}`
+    if (busy || isPremium) return
+    setBusy(true)
+    const reqHeader = { Authorization: `Bearer ${sessionStorage.getItem("token") || ''}` }
+    // commonAPI returns the error instead of throwing it
+    const response = await createCheckoutSessionAPI(reqHeader)
+    const url = response?.status === 200 ? response.data?.session?.url : ''
+    if (url) {
+      window.location.href = url
+      return
     }
-    try {
-      const response = await createCheckoutSessionAPI(reqHeader);
-      console.log(response);
-      console.log(response.data.session.url);
-      const sesssionUrl = response.data.session.url
-      if (response.status === 200) {
-        window.location.href = sesssionUrl;
-      }
-
-
-    } catch (error) {
-      console.log('error');
-
-    }
+    toast.error("Could not start checkout. Please try again.")
+    setBusy(false)
   }
 
-  useEffect(() => {
-    setToken(sessionStorage.getItem("token"))
-  }, [])
   return (
-    <div className="w-250 text-black dark:text-white -ms-20 overflow-x-hidden">
-      <div className="text-center mb-14">
-        <img
-          src={premium}
-          alt="premium"
-          className="w-16 h-16 mx-auto mb-4"
-        />
-        <h1 className="text-4xl font-bold">Upgrade to Premium</h1>
-        <p className="text-gray-500 dark:text-gray-400 mt-3 max-w-xl mx-auto">
-          Get more control, visibility, and freedom with premium-only features
-          designed for power users.
+    <div className="w-full min-w-0 max-w-250 px-4 pt-8 pb-24 sm:pt-12 sm:pb-10 text-black dark:text-white">
+      <div className="mb-10 text-center">
+        <p className="text-xs font-bold uppercase tracking-[0.14em] text-amber-700 dark:text-[#fbbf24]">
+          LangNest Premium
+        </p>
+        <h1 className="mt-2 text-4xl font-bold">Upgrade to Premium</h1>
+        <p className="mx-auto mt-3 max-w-xl text-gray-600 dark:text-gray-400">
+          Post without limits and show a PRO badge on your profile.
         </p>
       </div>
 
+      <PlanTable isPremium={isPremium} price={PRICE} busy={busy} onUpgrade={handleUpgrade} />
 
-      <div className="grid md:grid-cols-3  gap-5 mb-20">
-        {[
-          {
-            title: "Unlimited Uploads",
-            desc: "Post as many images and content as you want without daily or monthly limits."
-          },
-          {
-            title: "Premium Badge",
-            desc: "Stand out in the community with a verified premium badge on your profile."
-          },
-          {
-            title: "Priority Features",
-            desc: "Get early access to upcoming features and improvements before others."
-          },
-          {
-            title: "Faster Performance",
-            desc: "Optimized uploads and faster content handling for premium users."
-          },
-          {
-            title: "Enhanced Visibility",
-            desc: "Your posts get better visibility and reach within the platform."
-          },
-          {
-            title: "Future Benefits",
-            desc: "More premium-only tools and customization options coming soon."
-          }
-        ].map((item, index) => (
-          <div
-            key={index}
-            className="rounded-2xl p-6 bg-white dark:bg-cardPrimary-dark shadow-md hover:shadow-xl transition"
-          >
-            <h3 className="text-lg font-semibold mb-2">{item.title}</h3>
-            <p className="text-sm text-gray-600 dark:text-gray-400">
-              {item.desc}
-            </p>
-          </div>
-        ))}
-      </div>
+      <p className="mt-4 text-center text-xs text-gray-600 dark:text-gray-400">
+        Secure payments · Powered by Stripe
+      </p>
 
-
-      <div className="mb-20">
-        <h2 className="text-2xl font-semibold mb-6 text-center">
-          Why Go Premium?
-        </h2>
-
-        <div className="grid md:grid-cols-2 gap-10">
-          <div className="p-6 rounded-2xl bg-gray-100 dark:bg-[#111928BF]">
-            <h4 className="font-semibold mb-2">Built for serious users</h4>
-            <p className="text-sm text-gray-600 dark:text-gray-400">
-              Premium is designed for users who want more flexibility,
-              visibility, and power from the platform.
-            </p>
-          </div>
-
-          <div className="p-6 rounded-2xl bg-gray-100 dark:bg-[#111928BF]">
-            <h4 className="font-semibold mb-2">Simple & transparent</h4>
-            <p className="text-sm text-gray-600 dark:text-gray-400">
-              One plan, one price. No hidden charges, no complicated tiers.
-              Cancel anytime.
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <div className="rounded-3xl p-[1px] bg-gradient-to-r from-yellow-400 via-amber-500 to-orange-500">
-        <div className="rounded-3xl bg-white dark:bg-[#0f172a] p-10 text-center">
-          <h2 className="text-3xl font-bold">₹199 / month</h2>
-          <p className="text-gray-500 dark:text-gray-400 mt-2">
-            Full access • Cancel anytime
-          </p>
-
-          <button
-            onClick={handleUpgrade}
-            className="mt-8 px-10 py-3 rounded-xl font-semibold text-white
-            bg-gradient-to-r from-yellow-400 to-orange-500
-            shadow-lg hover:scale-105 transition"
-          >
-            Upgrade Now
-          </button>
-
-
-          <p className="mt-4 text-xs text-gray-500">
-            Secure payments • Powered by Stripe
-          </p>
-        </div>
-      </div>
-
+      <Toaster position="top-center" richColors />
     </div>
   );
 }

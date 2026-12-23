@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { toast, Toaster } from 'sonner';
-import { IoMdAddCircleOutline } from "react-icons/io";
-import { FaTrash } from "react-icons/fa";
+import { FiCode, FiFileText, FiImage, FiPlay, FiPlus, FiX } from "react-icons/fi";
 import { addPost, userFeed } from '../../services/allAPI';
 import { useNavigate, useParams } from 'react-router-dom';
+import { ACCEPT, checkFile, formatSize, getCategory } from '../../utils/postFiles';
 
 
 
@@ -22,15 +22,16 @@ function Createpost() {
     const [postDetails, setPostDetails] = useState({
         language,
         title: "",
-        text: "",
-        uploadImages: []
+        text: ""
     })
     const [token, setToken] = useState('')
     const [userDetails, setUserDetails] = useState({})
 
-
-    const [preview, setPreview] = useState("")
-    const [previewList, setPreviewList] = useState([])
+    // everything attached to the post: files and pasted code snippets
+    const [items, setItems] = useState([])
+    const [uploadError, setUploadError] = useState('')
+    const itemsRef = useRef([])
+    useEffect(() => { itemsRef.current = items }, [items])
 
     const navigate = useNavigate()
 
@@ -73,53 +74,95 @@ function Createpost() {
         }
     }, [token]);
 
-    //   image upload
-    const handleUpload = (e) => {
-        //convert to url
+    const [dragging, setDragging] = useState(false)
 
-        //check file getting
+    // plan limit (3 Free, 20 Premium): files and snippets share it
+    const isPremium = userDetails?.isPremium;
+    const Max_Uploads = isPremium ? 20 : 3;
 
-        console.log(e.target.files[0]);
-
-        // 1. ADD FILE TO ARRAY
-        let imagearr = postDetails.uploadImages
-        imagearr.push(e.target.files[0])
-        setPostDetails({ ...postDetails, uploadImages: imagearr })
-
-        // 2. URL
-
-        const url = URL.createObjectURL(e.target.files[0])
-        console.log(url);
-
-        // set url to preview
-        setPreview(url)
-
-        // 3. array to hold all images
-
-        let imageList = previewList
-        imageList.push(url)
-        setPreviewList(imageList)
-        console.log(previewList);
-
-
+    const fail = (message) => {
+        setUploadError(message)
+        toast.error(message)
     }
-    // image delete
-  const handleDelete = () => {
-    setPreviewList((prev) => {
-        const updatedPreviewList = prev.slice(0, -1);
 
-        if (updatedPreviewList.length === 0) {
-            setPreview("");
+    const addFiles = async (fileList) => {
+        const selectedFiles = Array.from(fileList || [])
+        if (!selectedFiles.length) return
+        setUploadError('')
+
+        const remaining = Max_Uploads - items.length
+        if (remaining <= 0) {
+            fail(`You can attach up to ${Max_Uploads} files`)
+            return
         }
 
-        return updatedPreviewList;
-    });
+        const accepted = []
+        for (const file of selectedFiles) {
+            const problem = checkFile(file)
+            if (problem) {
+                fail(problem)
+                continue
+            }
+            if (accepted.length >= remaining) {
+                fail(`You can attach up to ${Max_Uploads} files`)
+                break
+            }
+            accepted.push(file)
+        }
 
-    setPostDetails((prev) => ({
-        ...prev,
-        uploadImages: prev.uploadImages.slice(0, -1)
-    }));
-};
+        const added = await Promise.all(accepted.map(async (file) => {
+            const category = getCategory(file.name)
+            const item = {
+                id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+                file,
+                category,
+                name: file.name,
+                size: file.size,
+                url: category === 'image' || category === 'video' ? URL.createObjectURL(file) : ''
+            }
+            if (category === 'code') item.textPreview = (await file.slice(0, 300).text()).split('\n').slice(0, 4).join('\n')
+            return item
+        }))
+        if (added.length) setItems((previous) => [...previous, ...added])
+    }
+
+    const handleUpload = (e) => {
+        addFiles(e.target.files)
+        e.target.value = ''
+    }
+
+    const removeItem = (id) => {
+        setUploadError('')
+        const gone = items.find((item) => item.id === id)
+        if (gone?.url) URL.revokeObjectURL(gone.url)
+        setItems((previous) => previous.filter((item) => item.id !== id))
+    }
+
+    const clearItems = () => {
+        items.forEach((item) => item.url && URL.revokeObjectURL(item.url))
+        setItems([])
+        setUploadError('')
+    }
+
+    // free the browser's preview copies when the page closes
+    useEffect(() => () => {
+        itemsRef.current.forEach((item) => item.url && URL.revokeObjectURL(item.url))
+    }, [])
+
+    const handleDrop = (event) => {
+        event.preventDefault()
+        setDragging(false)
+        addFiles(event.dataTransfer.files)
+    }
+
+    const handleDiscard = () => {
+        clearItems()
+        setPostDetails({
+            language,
+            title: "",
+            text: ""
+        })
+    }
 
 
     // add post
@@ -146,16 +189,9 @@ function Createpost() {
             const reqBody = new FormData()
 
             for (let key in postDetails) {
-
-                if (key !== 'uploadImages') {
-                    reqBody.append(key, postDetails[key])
-                }
-                else {
-                    postDetails.uploadImages.forEach(item =>
-                        reqBody.append("uploadImages", item)
-                    )
-                }
+                reqBody.append(key, postDetails[key])
             }
+            items.forEach((item) => reqBody.append("uploadImages", item.file))
             //axios call
 
             try {
@@ -184,10 +220,6 @@ function Createpost() {
         }
     }
 
-    //premium
-    const isPremium = userDetails?.isPremium;
-    const Max_Uploads = isPremium ? 20 : 3;
-
     useEffect(() => {
         const userToken = sessionStorage.getItem("token")
         const userDetails = sessionStorage.getItem("userDetails")
@@ -202,128 +234,139 @@ function Createpost() {
 
 
     return (
-        <div className='min-h-screen'>
-            <div className='flex justify-center text-black dark:text-white'>
-                <div className="feature  w-200 h-auto bg-white dark:bg-[#111928BF]  p-10 mt-10">
-
-                    <h3 className='text-xl font-bold'>Create Content</h3>
-                    {/* profile image and name */}
-                    <div className="flex gap-5 items-center mt-5 justify-between">
-                        <div className='flex items-center gap-5 '>
-                            {userDetails.profile ?
-                                <img src={userDetails.profile} alt="" className='w-10 h-10 rounded-full' />
-                                :
-                                <img src="https://static.vecteezy.com/system/resources/previews/028/189/913/non_2x/user-profile-icon-set-set-of-flat-style-avatar-person-icons-for-user-profile-or-login-buttons-free-vector.jpg" alt="" className='w-10 h-10 rounded-full' />
-                            }
-
-                            <h3 className='font-semibold text-xl '>{userDetails.username}</h3>
-
-                        </div>
+        <main className="min-h-screen w-full bg-zinc-100 px-4 pb-24 pt-4 text-zinc-950 dark:bg-black dark:text-white sm:pb-10 sm:pt-5">
+            <section className="mx-auto w-full max-w-[760px] overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-[0_8px_24px_rgba(15,23,42,0.04)] dark:border-zinc-800 dark:bg-zinc-950" aria-labelledby="create-post-title">
+                <header className="flex items-start justify-between gap-4 border-b border-zinc-200 px-5 py-4 dark:border-zinc-800">
+                    <div>
+                        <h1 id="create-post-title" className="m-0 text-[23px] font-bold leading-tight">Create post</h1>
+                        <p className="mt-1 text-[13px] text-zinc-500 dark:text-zinc-400">Share a bug, a trick or a question with other {language || 'developer'} learners.</p>
                     </div>
+                    <span className="mt-0.5 flex-none rounded-md border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-extrabold capitalize dark:border-zinc-700 dark:bg-zinc-900">{language || 'Community'}</span>
+                </header>
 
+                <div className="mx-5 grid min-h-[68px] grid-cols-[42px_auto_1fr] items-center gap-2.5 border-b border-zinc-200 dark:border-zinc-800">
+                    {(userDetails.profile || userDetails.profilePic)
+                        ? <img src={userDetails.profile || userDetails.profilePic} alt="" className="h-[42px] w-[42px] rounded-full object-cover" />
+                        : <span className="grid h-[42px] w-[42px] place-items-center rounded-full bg-zinc-900 text-[15px] font-extrabold text-white dark:bg-zinc-100 dark:text-black">{(userDetails.username || 'User').charAt(0).toUpperCase()}</span>}
+                    <strong className="text-[13px]">{userDetails.username || 'User'}</strong>
+                    <p className="justify-self-end text-right text-xs text-zinc-500 dark:text-zinc-400">Posting to the <b>{language || 'community'}</b> feed</p>
+                </div>
 
-                    {/* Title */}
-                    <div className='mt-10'>
-                        <input type="text" placeholder='Title' className='w-full border-b  border-gray-400 focus:outline-none'
-                            onChange={(e) => { setPostDetails({ ...postDetails, title: e.target.value }) }} />
-                    </div>
-                    <div className='mt-5'>
-                        <textarea
-                            value={postDetails.text}
-                            onChange={(e) => {
-                                const formattedText = e.target.value.replace(/\r\n/g, "\n");
-                                setPostDetails({
-                                    ...postDetails,
-                                    text: formattedText
-                                });
-                            }}
-                            placeholder="Description"
-                            className="w-full h-20 border-b border-gray-400 focus:outline-none resize-none"
-                        />
+                <div className="flex flex-col px-5 pb-5 pt-4">
+                    <label htmlFor="post-title" className="mb-1.5 text-xs font-extrabold">Title</label>
+                    <input
+                        id="post-title"
+                        type="text"
+                        maxLength={100}
+                        value={postDetails.title}
+                        placeholder="What is your post about?"
+                        onChange={(e) => setPostDetails({ ...postDetails, title: e.target.value })}
+                        className="mb-4 h-12 w-full rounded-lg border border-zinc-300 bg-white px-3 text-base font-bold text-zinc-950 outline-none placeholder:text-zinc-400 focus:border-indigo-500 focus:ring-3 focus:ring-indigo-500/10 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+                    />
 
-                    </div>
-                    {preview ?
-                        <div>
-                            <div className='flex items-center justify-start flex-wrap gap-4' >
-                                {/* display selected files */}
-                                {
-                                    previewList && previewList.map((item, index) => (
-                                        <img key={index} src={item} className="w-[150px] h-[150px] " />
-                                    ))
-                                }
-                            </div>
-                            {!isPremium && (
-                                <p className="text-sm text-red-500 mt-4">
-                                    *Free users can upload up to 3 files. Upgrade for unlimited uploads.
-                                </p>
-                            )}
-                            <div className='flex items-center justify-center mt-20'>
-                                <FaTrash className='text-2xl' onClick={(e) => handleDelete(e)} />
+                    <label htmlFor="post-description" className="mb-1.5 text-xs font-extrabold">Description</label>
+                    <textarea
+                        id="post-description"
+                        value={postDetails.text}
+                        onChange={(e) => setPostDetails({
+                            ...postDetails,
+                            text: e.target.value.replace(/\r\n/g, "\n")
+                        })}
+                        placeholder="Add details, code or the steps to reproduce it"
+                        className="mb-3.5 h-[118px] w-full resize-y rounded-lg border border-zinc-300 bg-white px-3 py-3 text-sm leading-6 text-zinc-950 outline-none placeholder:text-zinc-400 focus:border-indigo-500 focus:ring-3 focus:ring-indigo-500/10 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+                    />
 
-                                <label htmlFor="imgFile">
-                                    {/* select upto 3 images */}
-                                    <input id='imgFile' type="file" hidden onChange={(e) => handleUpload(e)} />
-                                    {
-
-                                        previewList.length < Max_Uploads && <IoMdAddCircleOutline className='text-3xl ms-5' />}
-                                </label>
-
-                            </div>
-
-                        </div>
-
-
-                        :
-
-                        <div>
-                            <div className="flex justify-center items-center mt-5">
-                                <div className="flex-col  text-center">
-                                    <div className="flex justify-center">
-                                        <img src="https://cdn-icons-png.flaticon.com/512/8103/8103783.png" width={'60px'} alt=""
-                                        />
-                                    </div>
-                                    <h3 className='text-2xl mt-8 font-semibold'>Drop your media here</h3>
-                                    <p className='text-sm mt-2 mb-10'>Upload images for your post.</p>
-                                    <label htmlFor="imgFile" className=
-                                        {`rounded-3xl px-5 p-2 font-semibold
-                                                      ${!isPremium && postCount >= 3
-                                                ? "bg-gray-400 cursor-not-allowed"
-                                                : "bg-blue-600"}
-                                                                   `}>
-                                        Select media to upload
-                                        <input id='imgFile' type="file" accept='image/,video/'
-                                            disabled={!isPremium && postCount >= 3}
-                                            onChange={(e) => handleUpload(e)}
-                                            hidden />
-                                    </label>
-                                    {!isPremium && postCount >= 3 && (
-                                        <p className="text-red-500 text-sm mt-4">
-                                            * You’ve reached the 3 post limit. Upgrade to premium for unlimited posts.
-                                        </p>
+                    {items.length > 0 ? (
+                        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3" aria-label="Selected files">
+                            {items.map((item) => (
+                                <div className="relative aspect-[1.35] overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900" key={item.id}>
+                                    {item.category === 'image' && (
+                                        <img src={item.url} alt={`Preview of ${item.name}`} className="h-full w-full object-cover" />
                                     )}
-
-
+                                    {item.category === 'video' && (
+                                        <>
+                                            <video src={`${item.url}#t=0.1`} preload="metadata" muted className="h-full w-full object-cover" />
+                                            <span className="absolute inset-0 grid place-items-center" aria-hidden="true">
+                                                <span className="grid h-10 w-10 place-items-center rounded-full bg-black/70 text-white"><FiPlay className="h-5 w-5" /></span>
+                                            </span>
+                                        </>
+                                    )}
+                                    {item.category === 'document' && (
+                                        <div className="flex h-full flex-col items-center justify-center gap-1 px-2 text-center">
+                                            <FiFileText className="h-7 w-7 text-zinc-500" aria-hidden="true" />
+                                            <b className="w-full truncate text-[11px]">{item.name}</b>
+                                            <span className="text-[10px] text-zinc-500">{formatSize(item.size)}</span>
+                                        </div>
+                                    )}
+                                    {item.category === 'code' && (
+                                        <div className="flex h-full flex-col p-2">
+                                            <div className="flex items-center gap-1 text-[11px] font-extrabold">
+                                                <FiCode className="h-3.5 w-3.5 flex-none" aria-hidden="true" />
+                                                <span className="truncate">{item.name}</span>
+                                            </div>
+                                            <pre className="mt-1 flex-1 overflow-hidden whitespace-pre-wrap break-all font-mono text-[10px] leading-snug text-zinc-500">{item.textPreview}</pre>
+                                        </div>
+                                    )}
+                                    <button type="button" onClick={() => removeItem(item.id)} aria-label={`Remove ${item.name}`} className="absolute right-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-full border-0 bg-black/75 text-white cursor-pointer">
+                                        <FiX className="h-[15px] w-[15px]" aria-hidden="true" />
+                                    </button>
                                 </div>
-
-                            </div>
+                            ))}
+                            {items.length < Max_Uploads && (
+                                <label className="flex aspect-[1.35] cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed border-zinc-300 bg-zinc-50 text-zinc-500 dark:border-zinc-700 dark:bg-zinc-900" htmlFor="imgFile" title="Add another file">
+                                    <FiPlus className="h-5 w-5" aria-hidden="true" />
+                                    <span className="mt-1 text-[11px] font-extrabold">Add</span>
+                                </label>
+                            )}
                         </div>
-                    }
+                    ) : (
+                        <div
+                            className={`flex min-h-[178px] flex-col items-center justify-center rounded-lg border border-dashed text-center transition-colors ${
+                                dragging
+                                    ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950'
+                                    : 'border-zinc-300 bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900'
+                            }`}
+                            onDragEnter={(event) => { event.preventDefault(); setDragging(true) }}
+                            onDragOver={(event) => event.preventDefault()}
+                            onDragLeave={(event) => {
+                                if (!event.currentTarget.contains(event.relatedTarget)) setDragging(false)
+                            }}
+                            onDrop={handleDrop}
+                        >
+                            <FiImage className="h-6 w-6 text-zinc-500" aria-hidden="true" />
+                            <strong className="mt-2.5 text-[13px]">Drop files here</strong>
+                            <p className="mx-3 mb-3 mt-1 text-[11px] text-zinc-500">Images, GIF, video, PDF, DOCX or code. Up to {Max_Uploads} files on the {isPremium ? 'Premium' : 'Free'} plan.</p>
+                            <label htmlFor="imgFile" className="grid h-[38px] cursor-pointer place-items-center rounded-md border border-zinc-300 bg-white px-4 text-xs font-extrabold text-zinc-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-white">Choose files</label>
+                        </div>
+                    )}
 
-                    <div className="flex justify-end items-center mt-20 me-8 text-white">
-                        <button className=' bg-blue-600  rounded-2xl font-semibold px-4 p-1 '
-                            onClick={handlePost}
-                            type='button'
-                        >Post</button>
-                    </div>
+                    <input
+                        id="imgFile"
+                        type="file"
+                        accept={ACCEPT}
+                        multiple
+                        onChange={handleUpload}
+                        hidden
+                    />
 
-                    <Toaster position="top-center" richColors />
-
+                    {uploadError && <p role="alert" className="mt-2 text-xs font-bold text-red-500">{uploadError}</p>}
 
                 </div>
 
-            </div>
-
-        </div>
+                <footer className="flex min-h-16 items-center justify-between gap-4 border-t border-zinc-200 bg-zinc-50 px-5 py-2.5 dark:border-zinc-800 dark:bg-zinc-900">
+                    <p className="flex gap-1.5 text-[11px] text-zinc-500">
+                        <span>{postDetails.title.length} / 100 title characters</span>
+                        <span>·</span>
+                        <span>{items.length} / {Max_Uploads} files</span>
+                    </p>
+                    <div className="flex gap-2">
+                        <button type="button" className="h-[38px] min-w-[70px] cursor-pointer rounded-md border border-zinc-300 bg-white text-xs font-extrabold text-zinc-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-white" onClick={handleDiscard}>Discard</button>
+                        <button type="button" className="h-[38px] min-w-[70px] cursor-pointer rounded-md border border-zinc-900 bg-zinc-900 text-xs font-extrabold text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900" onClick={handlePost}>Post</button>
+                    </div>
+                </footer>
+            </section>
+            <Toaster position="top-center" richColors />
+        </main>
     )
 }
 

@@ -1,80 +1,67 @@
-import React from 'react'
+import React, { useState } from 'react'
+import '../landing.css'
 import Header from '../components/Header'
+import RobotHero from '../components/RobotHero'
 import Features from '../components/Features'
+import CodeBackdrop from '../components/CodeBackdrop'
 import Language from '../components/Language'
+import BugGame from '../components/BugGame'
 import Banner from '../components/Banner'
 import Footer from '../components/Footer'
-import hero from '../../assets/ero.png'
-import { Link } from 'react-router-dom'
+import CursorGlow from '../components/CursorGlow'
+
+// The landing page keeps its own theme, separate from the one used after login.
+const THEME_KEY = 'landing-theme'
+
+const readTheme = () => {
+  try {
+    return localStorage.getItem(THEME_KEY) === 'light' ? 'light' : 'dark'
+  } catch {
+    return 'dark'
+  }
+}
+
+// Smooth scroll to a section, and move keyboard focus there too
+const goTo = (e, id) => {
+  e.preventDefault()
+  const target = document.getElementById(id)
+  if (!target) return
+  const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+  target.focus({ preventScroll: true })
+  if (id === 'top') window.scrollTo({ top: 0, behavior })
+  else target.scrollIntoView({ behavior })
+}
 
 function HeroSection() {
+  const [theme, setTheme] = useState(readTheme)
+
+  const toggleTheme = () => {
+    const next = theme === 'dark' ? 'light' : 'dark'
+    setTheme(next)
+    try {
+      localStorage.setItem(THEME_KEY, next)
+    } catch {
+      // storage can be blocked; the switch still works for this visit
+    }
+  }
+
   return (
-    <>
-     <div className='bg-[#010336]' >
-      <Header />
-     
-    <div className=''>
-       <div className="min-h-screen">
-         <h1 className='text-7xl font-bold text-white text-center pt-40'
-         >Where Developers Ask, Learn, <br /> and Grow Together.</h1>
-         <div>
-            <p className='mt-10 italic text-xl text-gray-300 text-center '>A next-gen community where developers solve doubts together
-              <br />—Python, Java, JavaScript, C++, and beyond. Learn faster, build smarter.</p>
-         </div>
-
-          <div className="flex justify-center mt-10">
-                <button
-      className=" relative mt-5 inline-block p-px font-semibold leading-6 text-white dark:bg-gray-500 shadow-2xl cursor-pointer rounded-xl shadow-zinc-900 transition-transform duration-300 ease-in-out hover:scale-105 active:scale-95"
-    >
-            <span
-        className="absolute inset-0 rounded-xl bg-gradient-to-r from-teal-400 via-blue-500 to-purple-500 p-[2px] opacity-0 transition-opacity duration-500 group-hover:opacity-100"
-      ></span>
-
-      <span className="relative z-10 block px-6 py-3 rounded-xl bg-gray-950 ">
-        <div className="relative z-10 flex items-center space-x-2">
-         <Link to='/register'>
-          <span className="transition-all duration-500 group-hover:translate-x-1"
-            >get started</span>
-         </Link>
-        </div>
-
-      </span>
-    </button>
-        
-
-          </div>
-          
-
-         <div className="anim  flex items-center justify-center mt-25 ">
-        
-           <img src={hero} alt="" width={'30%'} className=' inset-0 object-cover'/>
-
-         </div>
-       </div>
+    <div className="lp" data-theme={theme}>
+      <CursorGlow />
+      <a className="lp-skip" href="#features" onClick={(e) => goTo(e, 'features')}>Skip to content</a>
+      <Header theme={theme} onToggleTheme={toggleTheme} onGoTo={goTo} />
+      <main id="top" tabIndex={-1}>
+        <RobotHero />
+        <Features />
+        <section className="lp-stacks">
+          <CodeBackdrop />
+          <Language />
+        </section>
+        <BugGame />
+        <Banner />
+      </main>
+      <Footer onGoTo={goTo} />
     </div>
-  <div id="features">
-      <Features />
-  </div>
-
-    <div className="relative w-full min-h-[1200px]">
-  
-
-  <img
-    src="https://whiteduck.de/wp-content/uploads/WD-Developer-Productivity-Website-1170x680px.gif"
-    alt=""
-    className="sticky top-0 w-full h-screen object-cover z-0"
-  />
-
-  <div className="relative z-10 -mt-[100vh] pt-[120vh]">
-    <Language />
-  </div>
-
-</div>
-
-     <Banner/>
-     <Footer/>
-     </div>
-    </>
   )
 }
 
