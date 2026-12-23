@@ -186,8 +186,6 @@ exports.getPost = async (req, res, next) => {
     }
 
     const language = (user.selectedLanguage || "javascript").toLowerCase();
-    console.log(language);
-    
 
     const query = {};
 

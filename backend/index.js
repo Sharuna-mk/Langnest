@@ -93,7 +93,6 @@ socketAuth(io)
 socketManager.setIO(io)
 
 io.on("connection", (socket) => {
-  console.log("Socket connected:", socket.id);
   const userId = String(socket.user.id)
   socketManager.addUserSocket(userId, socket.id)
   socket.emit('online-users', [...socketManager.onlineUsers.keys()])
@@ -129,7 +128,6 @@ io.on("connection", (socket) => {
     if (!socketManager.isUserOnline(userId)) {
       socket.broadcast.emit('user-status', { userId, isOnline: false })
     }
-    console.log("Socket disconnected:", socket.id);
   });
 });
 
