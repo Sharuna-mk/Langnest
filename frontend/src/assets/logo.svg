@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="LangNest">
+  <rect width="64" height="64" rx="12" fill="#010336"/>
+  <g transform="translate(9.6 9.6) scale(.7)">
+    <path fill="#ffffff" d="M6 6H17V47H40V58H6Z"/>
+    <path fill="#66c2dd" d="M24 40V6H34L47 25V6H58V58H47V44L35 26V40Z"/>
+  </g>
+</svg>

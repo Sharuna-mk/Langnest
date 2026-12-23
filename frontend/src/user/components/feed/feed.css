@@ -1,0 +1,591 @@
+/* Feed styles. Everything is scoped under .fd; colors come from the shared theme variables. */
+.fd {
+  container: feed / inline-size;
+  width: 100%;
+  color: var(--ink);
+  line-height: 1.55;
+}
+
+/* ---------- layout ---------- */
+.fd-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 620px);
+  justify-content: center;
+  gap: 32px;
+  padding: 0 20px 60px;
+}
+.fd-top {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  padding-block: 16px 8px;
+  background: var(--page);
+
+  /* line the search bar up with the posts */
+  & > div { padding: 0; }
+  & form { max-width: none; min-height: 48px; border-color: var(--line); background: var(--card); box-shadow: none; }
+  & form:focus-within { border-color: var(--brand); background: var(--card); --tw-ring-shadow: 0 0 #0000; }
+  & input { color: var(--ink); font-size: 1rem; }
+  & input::placeholder, & svg { color: var(--mute); opacity: 1; }
+}
+.fd-card {
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--card);
+}
+.fd-rail { display: none; }
+
+@container feed (min-width: 980px) {
+  .fd-layout { grid-template-columns: minmax(0, 620px) 300px; }
+  .fd-rail { display: block; position: sticky; top: 16px; align-self: start; }
+}
+
+/* ---------- shared pieces ---------- */
+.fd-signin {
+  margin: 0;
+  padding: 16px 20px;
+  border-top: 1px solid var(--line);
+  text-align: center;
+  color: var(--mute);
+  font-size: 0.9375rem;
+
+  & a { color: var(--ink); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+}
+
+.fd-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 99px;
+  background: var(--action);
+  color: var(--on-action);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .15s;
+
+  &:hover { background: var(--action-hover); }
+  &:disabled { opacity: .5; cursor: default; background: var(--action); }
+}
+.fd-link {
+  min-height: 44px;
+  color: var(--brand);
+  font-size: .9375rem;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover { text-decoration: underline; }
+}
+.fd :is(a, button, pre):focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.fd pre:focus-visible { outline-offset: -2px; }
+
+.fd-photo {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--photo);
+  color: var(--ink);
+  font-weight: 700;
+}
+.fd-photo.fd-small { width: 34px; height: 34px; font-size: .8125rem; }
+
+/* ---------- post ---------- */
+.fd-post {
+  margin-top: 16px;
+  scroll-margin-top: 92px;
+  animation: fd-in .35s;
+
+  & > header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 16px 12px 0 20px;
+
+    & > div:first-of-type { flex: 1; min-width: 0; }
+    & p { display: flex; align-items: center; gap: 6px; line-height: 1.35; }
+    & p b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    & p img { width: 18px; height: 18px; }
+    & small { display: block; color: var(--mute); font-size: .875rem; line-height: 1.35; }
+  }
+}
+@keyframes fd-in { from { opacity: 0; transform: translateY(14px); } }
+
+.fd-body {
+  padding: 12px 20px 14px;
+
+  & h2 { font-size: 1.3125rem; font-weight: 700; line-height: 1.25; letter-spacing: -.02em; overflow-wrap: anywhere; text-wrap: balance; }
+}
+.fd-text {
+  color: var(--mute);
+
+  & p { margin-top: 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
+}
+.fd-clamp {
+  max-height: 150px;
+  overflow: hidden;
+  mask-image: linear-gradient(#000 65%, transparent);
+}
+.fd-code {
+  position: relative;
+  margin: 12px 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--code);
+  color: var(--ink);
+
+  & pre {
+    padding: 14px 56px 14px 16px;
+    overflow-x: auto;
+    border-radius: 12px;
+    font: .875rem/1.65 'Geist Mono', ui-monospace, Consolas, Menlo, monospace;
+    tab-size: 2;
+  }
+  & button {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    background: var(--code);
+    color: var(--mute);
+    cursor: pointer;
+  }
+  & button:hover { color: var(--ink); }
+}
+.fd-images {
+  position: relative;
+  border-block: 1px solid var(--line);
+  background: var(--code);
+
+  & > button {
+    position: absolute;
+    top: calc(50% - 22px);
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: #000000b3;
+    color: #ffffff;
+    font-size: 1.375rem;
+    cursor: pointer;
+  }
+  & > button:hover { background: var(--action); color: var(--on-action); }
+}
+.fd-prev { left: 12px; }
+.fd-next { right: 12px; }
+.fd-count {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  padding: 2px 12px;
+  border-radius: 99px;
+  background: #000000b3;
+  color: #ffffff;
+  font-size: .875rem;
+  font-weight: 600;
+}
+.fd-track {
+  position: relative; /* keeps the zoom buttons inside the scrolling area */
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+
+  & > div { display: grid; flex: 0 0 100%; min-width: 0; place-items: center; scroll-snap-align: center; scroll-snap-stop: always; }
+  & img { max-width: 100%; max-height: 460px; margin: auto; object-fit: contain; }
+}
+
+/* ---------- attachments: video, documents, code ---------- */
+.fd-attachments {
+  display: grid;
+  gap: 10px;
+  padding: 12px 16px;
+}
+.fd-attach { margin: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--code); }
+.fd-video video { display: block; width: 100%; max-height: 460px; background: #000; }
+.fd-file {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  color: var(--ink);
+  text-decoration: none;
+
+  & > svg:first-child { flex: none; font-size: 1.5rem; }
+  & > span:nth-child(2) { display: grid; min-width: 0; flex: 1; }
+  & b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .9rem; }
+  & small { color: var(--mute); font-size: .75rem; }
+  &:hover { border-color: var(--action); }
+}
+.fd-code {
+  & figcaption {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 12px;
+    border-bottom: 1px solid var(--line);
+    color: var(--mute);
+    font-size: .75rem;
+  }
+  & figcaption button { display: inline-flex; align-items: center; gap: 4px; color: var(--mute); cursor: pointer; }
+  & figcaption button:hover { color: var(--ink); }
+  & pre { margin: 0; max-height: 360px; overflow: auto; }
+  & code.hljs { padding: 12px 14px; font-size: .8125rem; line-height: 1.55; }
+}
+.fd-code-download {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  color: var(--mute);
+  font-size: .75rem;
+}
+
+/* ---------- menu ---------- */
+.fd-menu {
+  position: relative;
+  align-self: start;
+
+  & > button {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    color: var(--mute);
+    font-size: 1.25rem;
+    cursor: pointer;
+  }
+  & > button:hover { background: var(--soft); color: var(--ink); }
+  & > div {
+    position: absolute;
+    top: 46px;
+    right: 0;
+    z-index: 10;
+    width: 170px;
+    padding: 6px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--card);
+    box-shadow: 0 14px 30px -12px #0008;
+  }
+  & > div button {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    padding: 0 12px;
+    border-radius: 8px;
+    font-size: .9375rem;
+    text-align: left;
+    cursor: pointer;
+  }
+  & > div button:hover { background: var(--soft); }
+}
+.fd-menu .fd-danger, .fd-error { color: var(--danger); }
+
+/* ---------- actions ---------- */
+.fd-counts {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 40px;
+  padding: 0 20px;
+  color: var(--mute);
+  font-size: .875rem;
+
+  & span { display: flex; align-items: center; gap: 7px; }
+  & svg { width: 14px; height: 14px; color: var(--ink); }
+  & button { min-height: 40px; margin-left: auto; cursor: pointer; }
+  & button:hover { color: var(--ink); text-decoration: underline; }
+}
+.fd-actions {
+  display: flex;
+  gap: 4px;
+  padding: 6px 10px;
+  border-top: 1px solid var(--line);
+
+  & button {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 8px;
+    border-radius: 10px;
+    color: var(--mute);
+    font-size: .9375rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background .15s, color .15s;
+  }
+  & button:hover { background: var(--soft); color: var(--ink); }
+  & svg { width: 21px; height: 21px; }
+  & .fd-like[aria-pressed='true'] { color: var(--ink); font-weight: 700; }
+}
+.fd-images + .fd-actions { border-top: 0; }
+.fd-pop svg { animation: fd-pop .35s; }
+@keyframes fd-pop { 40% { transform: scale(1.4) rotate(-8deg); } }
+
+/* ---------- comments ---------- */
+.fd-talk {
+  padding: 12px 20px 14px;
+  border-top: 1px solid var(--line);
+}
+.fd-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.fd-list {
+  display: grid;
+  gap: 14px;
+  margin-top: 18px;
+
+  & li { display: flex; align-items: start; gap: 10px; min-width: 0; }
+  & li > div { flex: 1; min-width: 0; }
+  & header { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+  & b { overflow: hidden; font-size: .875rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+  & time { margin-left: auto; flex-shrink: 0; padding-left: 8px; color: var(--mute); font-size: .75rem; }
+  & p { margin-top: 4px; font-size: .9375rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+  & strong { font-weight: 600; }
+
+  /* replies sit under the comment they answer, with smaller photos */
+  & li ul { display: grid; gap: 14px; margin-top: 10px; }
+  & li li .fd-photo { width: 28px; height: 28px; font-size: .75rem; }
+  & li .fd-box { margin-top: 8px; }
+}
+.fd-tag {
+  flex-shrink: 0;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--soft);
+  color: var(--mute);
+  font-size: .6875rem;
+  font-weight: 600;
+  line-height: 1.6;
+}
+.fd-reply {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  margin: 2px 0 0 -8px;
+  padding: 0 8px;
+  border-radius: 8px;
+  color: var(--mute);
+  font-size: .8125rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .15s, color .15s;
+
+  &:hover { background: var(--soft); color: var(--ink); }
+  & svg { width: 17px; height: 17px; }
+}
+.fd-more {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  margin: 10px 0 0 -4px;
+  padding: 0 12px 0 4px;
+  border-radius: 99px;
+  color: var(--ink);
+  font-size: .875rem;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover { background: var(--soft); }
+  & span { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--soft); }
+  &:hover span { background: var(--card); }
+  & svg { width: 15px; height: 15px; }
+}
+.fd-talk > .fd-error, .fd-talk > .fd-wait { margin-top: 12px; }
+.fd-field {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  min-height: 44px;
+  padding-right: 6px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--soft);
+  transition: border-color .15s;
+
+  &:focus-within { border-color: var(--mute); }
+  & input { flex: 1; min-width: 0; height: 42px; padding: 0 8px 0 16px; background: none; outline: 0; }
+  & ::placeholder { color: var(--mute); opacity: 1; }
+  & button { min-height: 34px; padding: 0 14px; border-radius: 99px; background: var(--action); color: var(--on-action); font-size: .875rem; font-weight: 600; cursor: pointer; }
+  & button:disabled { opacity: .6; cursor: default; }
+}
+.fd-error { margin-top: 8px; font-size: .9375rem; }
+.fd-wait { color: var(--mute); font-size: .9375rem; }
+.fd-retry { color: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+
+/* ---------- side list ---------- */
+.fd-rail .fd-card {
+  padding: 18px 18px 8px;
+
+  & h2 { font-size: 1.0625rem; font-weight: 700; }
+  & ul { margin-top: 10px; }
+  & li { border-top: 1px solid var(--line); }
+  & button { display: block; width: 100%; padding: 11px 0; text-align: left; cursor: pointer; }
+  & button span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+  & button:hover span { color: var(--brand); }
+  & small { color: var(--mute); font-size: .875rem; }
+}
+
+/* ---------- loading and end ---------- */
+.fd-ghost {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 20px;
+
+  & i { height: 14px; border-radius: 7px; background: var(--soft); animation: fd-glow 1s infinite alternate; }
+  & i:first-child { width: 40px; height: 40px; border-radius: 50%; }
+  & i:nth-child(2) { width: 70%; }
+  & i:last-child { height: 110px; border-radius: 12px; }
+}
+@keyframes fd-glow { to { opacity: .45; } }
+.fd-end {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 44px 20px;
+  text-align: center;
+  color: var(--mute);
+
+  & h2 { color: var(--ink); font-size: 1.375rem; font-weight: 700; }
+  & p { max-width: 100%; overflow-wrap: anywhere; }
+  & > svg { width: 40px; height: 40px; color: var(--brand); }
+  & .fd-button { margin-top: 10px; }
+}
+
+/* ---------- phones: separate cards with a gap, and room for the bottom bar ---------- */
+@media (width < 40rem) {
+  .fd-layout { padding: 0 10px 76px; }
+  .fd-top { margin-inline: -10px; padding: 10px 10px 8px; }
+  .fd-post, .fd-ghost { margin-top: 14px; }
+  .fd-top + .fd-post, .fd-top + .fd-ghost { margin-top: 4px; }
+  .fd-post > header { padding: 14px 6px 0 14px; }
+  .fd-body { padding: 10px 14px 12px; }
+  .fd-counts, .fd-talk { padding-inline: 14px; }
+  .fd-actions { padding-inline: 6px; }
+  .fd-actions button { gap: 6px; padding-inline: 4px; }
+}
+
+/* ---------- people results (feed search) ---------- */
+.fd-people {
+  margin-top: 16px;
+  padding: 8px 8px 8px;
+
+  & > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 4px 12px 0; }
+  & h2 { font-size: 1.0625rem; font-weight: 700; }
+  & ul { margin: 0; padding: 0; list-style: none; }
+}
+.fd-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  color: var(--mute);
+  font-size: .875rem;
+  cursor: pointer;
+
+  & input {
+    appearance: none;
+    position: relative;
+    flex: none;
+    width: 40px;
+    height: 24px;
+    margin: 0;
+    border: 1px solid var(--line);
+    border-radius: 99px;
+    background: var(--soft);
+    cursor: pointer;
+    transition: background .15s;
+  }
+  & input::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--mute);
+    transition: transform .15s, background .15s;
+  }
+  & input:checked { background: var(--action); border-color: var(--action); }
+  & input:checked::after { transform: translateX(16px); background: var(--on-action); }
+  & input:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+}
+.fd-person {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  color: var(--ink);
+
+  &:hover { background: var(--soft); }
+}
+.fd-person-text { display: grid; flex: 1; min-width: 0; gap: 1px; }
+.fd-person-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  min-width: 0;
+
+  & b { min-width: 0; overflow-wrap: anywhere; font-weight: 700; }
+}
+.fd-person-bio {
+  overflow: hidden;
+  color: var(--mute);
+  font-size: .875rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fd-people-note { padding: 14px 12px; color: var(--mute); }
+.fd-people-more {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  border-radius: 12px;
+  color: var(--ink);
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover { background: var(--soft); }
+}
+.fd-person-ghost {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 6px 12px;
+
+  & i { display: block; height: 12px; border-radius: 6px; background: var(--soft); animation: fd-glow 1s infinite alternate; }
+  & > i { flex: none; width: 44px; height: 44px; border-radius: 50%; }
+  & > span { display: grid; flex: 1; gap: 8px; }
+  & > span > i:first-child { width: 40%; }
+  & > span > i:last-child { width: 70%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fd * { animation: none; transition: none; }
+}

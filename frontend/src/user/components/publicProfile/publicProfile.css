@@ -1,0 +1,124 @@
+.pp {
+  container: pp / inline-size;
+  width: 100%;
+  min-height: 100vh;
+  padding: 28px 20px 60px;
+  background: var(--page);
+  color: var(--ink);
+}
+
+.pp-shell { width: min(100%, 920px); margin: 0 auto; }
+.pp-header {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+  margin-bottom: 36px;
+}
+.pp-avatar {
+  display: grid;
+  width: 120px;
+  height: 120px;
+  place-items: center;
+  border-radius: 50%;
+  background: #151515;
+  color: #ffffff;
+  font-size: 48px;
+  font-weight: 800;
+  object-fit: cover;
+}
+.dark .ln-user .pp-avatar { background: #262626; }
+.pp-name-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pp-name-row h1 { margin: 0; font-size: 24px; line-height: 1.2; letter-spacing: -.02em; }
+.pp-pro {
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: #e8ad28;
+  color: #171717;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: .04em;
+}
+.pp-stats { display: flex; flex-wrap: wrap; gap: 24px; margin: 14px 0 12px; }
+.pp-stat { display: inline-flex; align-items: baseline; gap: 5px; font-size: 14px; }
+.pp-stat strong { font-size: 15px; }
+button.pp-tile { appearance: none; padding: 0; width: 100%; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.pp-stat-button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.pp-stat-button:hover { text-decoration: underline; }
+.pp-stat-button:focus-visible { outline: 2px solid var(--brand, #2563eb); outline-offset: 3px; border-radius: 4px; }
+.pp-language { display: block; margin-bottom: 6px; font-size: 14px; }
+.pp-bio { max-width: 620px; margin: 0; color: var(--mute); font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pp-actions { display: flex; gap: 10px; margin-top: 18px; }
+.pp-button {
+  display: inline-flex;
+  height: 44px;
+  min-width: 96px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  padding: 0 18px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.pp-button-primary { border: 1px solid var(--action); background: var(--action); color: var(--on-action); }
+.dark .ln-user .pp-button-primary { border-color: #ffffff; background: #ffffff; color: #0a0a0a; }
+.pp-button-secondary { border: 1px solid var(--line); background: transparent; color: var(--ink); }
+.pp-button[aria-disabled="true"] { opacity: .65; cursor: progress; }
+.pp-section-title { margin: 0 0 14px; font-size: 15px; font-weight: 800; }
+.pp-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.pp-tile {
+  position: relative;
+  display: flex;
+  aspect-ratio: 1;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--ink);
+  text-decoration: none;
+}
+.pp-tile:hover { border-color: var(--mute); }
+.pp-tile:focus-visible { outline: 3px solid var(--brand); outline-offset: 3px; }
+.pp-tile-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.pp-tile-scrim { position: absolute; inset: 0; background: linear-gradient(180deg, rgb(0 0 0 / 14%), rgb(0 0 0 / 82%)); }
+.pp-tile-body { position: relative; z-index: 1; display: flex; min-height: 0; flex: 1; flex-direction: column; justify-content: space-between; padding: 16px; }
+.pp-tile-with-image .pp-tile-body { color: #ffffff; }
+.pp-tile-title { display: -webkit-box; overflow: hidden; margin: 0; font-size: 16px; line-height: 1.28; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.pp-tile-preview { display: -webkit-box; overflow: hidden; margin: 8px 0 0; color: var(--mute); font-size: 13px; line-height: 1.4; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.pp-tile-with-image .pp-tile-preview { color: rgb(255 255 255 / 82%); }
+.pp-tile-meta { position: relative; z-index: 1; display: flex; gap: 12px; font-size: 12px; font-weight: 700; }
+.pp-tile-with-image .pp-tile-meta { color: #ffffff; }
+.pp-load { display: grid; height: 44px; min-width: 120px; place-items: center; margin: 18px auto 0; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--ink); font-weight: 700; cursor: pointer; }
+.pp-load[aria-disabled="true"] { cursor: progress; opacity: .65; }
+.pp-state { padding: 44px 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); text-align: center; }
+.pp-state p { margin: 6px 0 0; color: var(--mute); }
+.pp-retry { height: 44px; margin-top: 14px; border: 1px solid var(--action); border-radius: 999px; background: var(--action); color: var(--on-action); padding: 0 18px; font-weight: 700; cursor: pointer; }
+.pp-skeleton-header { display: grid; grid-template-columns: 120px 1fr; gap: 28px; }
+.pp-skeleton { border-radius: 12px; background: var(--soft); animation: pp-pulse 1.2s ease-in-out infinite alternate; }
+.pp-skeleton-avatar { width: 120px; height: 120px; border-radius: 50%; }
+.pp-skeleton-copy { display: grid; gap: 10px; align-content: start; padding-top: 8px; }
+.pp-skeleton-copy i { height: 18px; border-radius: 6px; background: var(--soft); }
+.pp-skeleton-copy i:nth-child(1) { width: 180px; height: 26px; }
+.pp-skeleton-copy i:nth-child(2) { width: 280px; }
+.pp-skeleton-copy i:nth-child(3) { width: 420px; }
+.pp-skeleton-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 36px; }
+.pp-skeleton-grid i { aspect-ratio: 1; }
+@keyframes pp-pulse { to { opacity: .55; } }
+
+@container pp (width < 700px) {
+  .pp-grid, .pp-skeleton-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container pp (width < 380px) {
+  .pp-header { grid-template-columns: 82px minmax(0, 1fr); gap: 16px; }
+  .pp-avatar { width: 82px; height: 82px; font-size: 34px; }
+  .pp-stats { gap: 12px; }
+  .pp-grid, .pp-skeleton-grid { grid-template-columns: 1fr; }
+  .pp-actions { width: 100%; }
+  .pp-button { flex: 1; min-width: 0; }
+  .pp-skeleton-header { grid-template-columns: 82px 1fr; }
+  .pp-skeleton-avatar { width: 82px; height: 82px; }
+}
