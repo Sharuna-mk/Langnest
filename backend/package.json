@@ -1,0 +1,39 @@
+{
+  "name": "langnest-backend",
+  "version": "1.0.0",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "nodemon index.js",
+    "test:people-search": "node --test scripts/testPeopleSearch.js",
+    "test:chat-permissions": "node --test scripts/testChatPermissions.js",
+    "test:group-rules": "node --test scripts/testGroupRules.js",
+    "test:connection-list": "node --test scripts/testConnectionList.js",
+    "test:password-reset": "node --test scripts/testPasswordReset.js",
+    "test:google-login": "node --test scripts/testGoogleLogin.js",
+    "test:file-validator": "node --test scripts/testFileValidator.js",
+    "test:public-profiles": "node scripts/testPublicProfiles.js",
+    "test:notifications": "node scripts/testNotifications.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "description": "",
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "cloudinary": "^2.8.0",
+    "cors": "^2.8.5",
+    "dotenv": "^17.2.3",
+    "express": "^5.2.1",
+    "express-rate-limit": "^8.7.6",
+    "google-auth-library": "^11.4.1",
+    "helmet": "^9.0.0",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^9.0.1",
+    "multer": "^2.0.2",
+    "nodemailer": "^10.6.10",
+    "socket.io": "^4.8.3",
+    "stripe": "^20.2.0"
+  }
+}
