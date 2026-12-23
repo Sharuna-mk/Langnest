@@ -3,8 +3,8 @@
 LangNest is a collaborative platform designed for developers to explore, learn, and build using their favorite programming languages and tech stacks.
 
 ##  Links
-- **Frontend Repo:** https://github.com/Sharuna-mk/Langnest-frontend
-- **Backend Repo:** https://github.com/Sharuna-mk/Langnest-backend
+- Frontend: see [/frontend](frontend)
+- Backend: see [/backend](backend)
 
 ## Tech Stack
 **Frontend:** React.js, Tailwind CSS, React Router, React Icons, Context API, Axios, Flowbite  
