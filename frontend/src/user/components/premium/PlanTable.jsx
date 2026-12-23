@@ -72,7 +72,7 @@ function PlanTable({ isPremium, price, busy, onUpgrade }) {
   return (
     <section
       aria-labelledby="plans-title"
-      className={`overflow-hidden rounded-3xl border bg-white text-gray-900 dark:bg-[#0b1020] dark:text-gray-100 ${line}`}
+      className={`text-gray-900 dark:text-gray-100 sm:overflow-hidden sm:rounded-3xl sm:border sm:bg-white sm:dark:bg-[#0b1020] ${line}`}
     >
       <h2 id="plans-title" className="sr-only">Compare Free and Premium</h2>
 
@@ -115,29 +115,41 @@ function PlanTable({ isPremium, price, busy, onUpgrade }) {
         </tbody>
       </table>
 
-      {/* Below 640px: the Premium offer first, then one small card per row */}
-      <div className="sm:hidden">
-        <div className={`border-t-[3px] border-[#fbbf24] p-5 ${premiumCell}`}>
-          <PremiumHeading isPremium={isPremium} price={price} />
-          <UpgradeButton isPremium={isPremium} busy={busy} onUpgrade={onUpgrade} />
-        </div>
-        {!isPremium && (
-          <div className={`flex items-center justify-between gap-3 border-t px-5 py-4 ${line}`}>
-            <div>
-              <p className="font-bold">Free</p>
-              <p className={`text-sm ${muted}`}>Your current plan</p>
+      {/* Below 640px: two cards, Free and Premium */}
+      <div className="grid gap-4 sm:hidden">
+        <div className={`overflow-hidden rounded-3xl border bg-white dark:bg-[#0b1020] ${line}`}>
+          <div className="p-5">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-lg font-bold">Free</p>
+              {!isPremium && <CurrentPill />}
             </div>
-            <CurrentPill />
+            <p className="mt-2 text-3xl font-extrabold tracking-tight">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(0)}</p>
+            <p className={`text-sm ${muted}`}>Your starter plan</p>
           </div>
-        )}
-        {ROWS.map((row) => (
-          <dl key={row.label} className={`border-t px-5 py-4 ${line}`}>
-            <dt className="font-semibold">{row.label}</dt>
-            <dd className={`text-sm ${muted}`}>{row.note}</dd>
-            <dd className="mt-3 flex justify-between gap-4 text-sm"><span className={muted}>Free</span><span>{row.free}</span></dd>
-            <dd className="mt-1 flex justify-between gap-4 text-sm"><span className={muted}>Premium</span><span className={premiumText}>{row.premium}</span></dd>
-          </dl>
-        ))}
+          <ul className={`border-t px-5 py-2 ${line}`}>
+            {ROWS.map((row) => (
+              <li key={row.label} className="flex items-center justify-between gap-4 py-2.5 text-sm">
+                <span className={muted}>{row.label}</span>
+                <span className="font-medium">{row.free}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className={`overflow-hidden rounded-3xl border border-t-[3px] border-t-[#fbbf24] ${line} ${premiumCell}`}>
+          <div className="p-5">
+            <PremiumHeading isPremium={isPremium} price={price} />
+            <UpgradeButton isPremium={isPremium} busy={busy} onUpgrade={onUpgrade} />
+          </div>
+          <ul className={`border-t px-5 py-2 ${line}`}>
+            {ROWS.map((row) => (
+              <li key={row.label} className="flex items-center justify-between gap-4 py-2.5 text-sm">
+                <span className={muted}>{row.label}</span>
+                <span className={premiumText}>{row.premium}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
     </section>
   )

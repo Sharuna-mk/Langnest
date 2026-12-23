@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { FiSettings } from 'react-icons/fi'
 import { toast } from 'sonner'
 import { getPublicProfileAPI } from '../../../services/allAPI'
 import ConnectionsModal from './ConnectionsModal'
@@ -70,6 +72,16 @@ function ProfileHeader({ userData, streak, refreshKey = 0, onEdit, children }) {
       aria-labelledby="profile-name"
       className="mx-auto mt-6 grid w-full max-w-5xl min-w-0 gap-4 sm:mt-10 lg:grid-cols-3"
     >
+      {/* phones have no sidebar, so Settings sits at the top of the profile, like Instagram */}
+      <div className="flex items-center justify-end sm:hidden lg:col-span-3">
+        <Link
+          to="/user/setting"
+          aria-label="Settings"
+          className="grid h-10 w-10 place-items-center rounded-full text-zinc-800 hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-zinc-900"
+        >
+          <FiSettings className="h-6 w-6" aria-hidden="true" />
+        </Link>
+      </div>
       <div className="min-w-0 space-y-4 lg:col-span-2">
         <ProfileCard
           username={username}

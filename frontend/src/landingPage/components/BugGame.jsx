@@ -360,13 +360,9 @@ function BugGame() {
             <div className="lp-result">
               <div className="lp-notes">
                 <div role="status"><Note step={step} result={result} wrongLine={lastWrong} /></div>
-                {/* invisible copies of every message keep this area one height */}
-                {bugs.map(({ file }, index) => (
-                  <React.Fragment key={file}>
-                    <div className="lp-note-size" aria-hidden="true"><Note step={index} wrongLine={8} /></div>
-                    <div className="lp-note-size" aria-hidden="true"><Note step={index} result="found" /></div>
-                  </React.Fragment>
-                ))}
+                {/* invisible copies of this bug's messages keep the area one height while it is played */}
+                <div className="lp-note-size" aria-hidden="true"><Note step={step} wrongLine={8} /></div>
+                <div className="lp-note-size" aria-hidden="true"><Note step={step} result="found" /></div>
               </div>
               <div className="lp-actions">
                 {finished && <Link className="lp-ask" to="/register">Share your bug</Link>}
