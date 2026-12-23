@@ -1,4 +1,4 @@
-const rateLimit = require('express-rate-limit')
+const { rateLimit } = require('express-rate-limit')
 
 // Throttle authentication endpoints to blunt credential-stuffing / brute-force
 // and accidental duplicate submits. Counts per IP.

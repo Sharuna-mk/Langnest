@@ -1,28 +1,26 @@
-const jwt = require('jsonwebtoken')
+const { verifyToken } = require('../utils/auth')
 
-const adminJwtMiddleware = (req,res,next)=>{
-  console.log("inside adminJwtMiddleware");
-   console.log(req.headers.authorization.slice(7));
-      const token = req.headers.authorization.slice(7);
-      try {
-          const jwtVerification = jwt.verify(token,process.env.jwtkey)
-          console.log(jwtVerification);
-          req.payload = jwtVerification
-          req.role = jwtVerification.role
-          if(jwtVerification.role == 'Admin'){
-          next()
-          }
-          else{
-            res.status(403).json("Authorization failed... Only for Admin")
-          }
-  
-      } catch (error) {
-        res.status(401).json("Authorization failed"+ error)
-         
-      }
-   
-      
+const adminJwtMiddleware = async (req, res, next) => {
+  const authorization = req.headers.authorization || ''
+  if (!authorization.startsWith('Bearer ')) {
+    return res.status(401).json({ message: 'Authentication required' })
   }
-  
+
+  let payload
+  try {
+    payload = await verifyToken(authorization.slice(7))
+  } catch (error) {
+    if (error.status === 401) return res.status(401).json({ message: error.message })
+    console.error('Admin token check failed:', error)
+    return res.status(500).json({ message: 'Could not check your sign-in. Try again.' })
+  }
+
+  req.payload = payload
+  req.role = payload.role
+  if (payload.role !== 'Admin') {
+    return res.status(403).json({ message: 'Authorization failed... Only for Admin' })
+  }
+  next()
+}
 
 module.exports = adminJwtMiddleware

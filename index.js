@@ -1,8 +1,22 @@
 //Loads .env file contents into process.env by default.
 require('dotenv').config()
 
+// Fail fast when required settings are missing
+const REQUIRED_ENV = ['DBCONNECTIONSTRING', 'JWTKEY', 'PAYMENT_KEY', 'PAYMENT_WEBHOOK']
+const missingEnv = REQUIRED_ENV.filter((name) => !process.env[name])
+if (missingEnv.length) {
+    console.error('Missing required environment variables: ' + missingEnv.join(', '))
+    process.exit(1)
+}
+if (process.env.NODE_ENV === 'production' && !process.env.CLIENT_URL) {
+    console.error('CLIENT_URL must be set in production (comma-separated list of allowed frontend origins)')
+    process.exit(1)
+}
+
 const express= require('express')
 const cors = require('cors');
+const helmet = require('helmet')
+const mongoose = require('mongoose')
 require('./config/db')
 const router = require('./router/route');
 const paymentController = require('./controllers/paymentController')
@@ -11,35 +25,66 @@ const { Server } = require('socket.io')
 const Chat = require('./models/chatModel')
 const socketAuth = require('./middlewares/socketAuth')
 const socketManager = require('./config/socketManager')
+const { notFound, errorHandler } = require('./middlewares/errorHandler')
+
+// Allowed browser origins (CORS and Socket.IO share this list)
+const allowedOrigins = (process.env.CLIENT_URL || '')
+    .split(',')
+    .map((origin) => origin.trim().replace(/\/$/, ''))
+    .filter(Boolean)
+if (process.env.NODE_ENV !== 'production') {
+    allowedOrigins.push('http://localhost:5173', 'http://localhost:5174', 'http://localhost:5180')
+}
+const corsOptions = {
+    origin: (origin, callback) => {
+        // no Origin header = same-origin, server-to-server or Stripe webhook
+        if (!origin || allowedOrigins.includes(origin)) return callback(null, true)
+        callback(null, false)
+    },
+    credentials: true
+}
 
 //create express application
 const langnestServer=express();
 const server = http.createServer(langnestServer)
 
+// number of reverse proxies in front of the app (so rate limits and session logs see the real client IP)
+const trustProxy = process.env.TRUST_PROXY
+if (trustProxy !== undefined && trustProxy !== '') {
+    langnestServer.set('trust proxy', /^\d+$/.test(trustProxy) ? Number(trustProxy) : trustProxy === 'true' ? true : trustProxy)
+} else if (process.env.NODE_ENV === 'production') {
+    langnestServer.set('trust proxy', 1)
+}
+
 //middleware
-//cors- to avoid http blocking while sending request from frontend to backend
-langnestServer.use(cors())
-//since webhook needs raw data and express.json() generates json data use this before 
-//langnestServer.post("/api/payment/webhook",express.raw({ type: "application/json" }), paymentController.stripeWebHook);
+langnestServer.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }))
+langnestServer.use(cors(corsOptions))
 
-//Returns middleware that only parses json and only looks at requests where the Content-Type header matches the type option.
-langnestServer.use(express.json())
+// Stripe signs the raw body, so the webhook must be mounted before express.json()
+langnestServer.post('/api/payment/webhook', express.raw({ type: 'application/json' }), paymentController.stripeWebHook)
 
-langnestServer.use(router)
+langnestServer.use(express.json({ limit: '1mb' }))
 
-//file uploading
-// langnestServer.use('/uploads',express.static('./uploads'))
+langnestServer.get('/health', (req, res) => {
+    const states = ['disconnected', 'connected', 'connecting', 'disconnecting']
+    const db = states[mongoose.connection.readyState] || 'unknown'
+    res.status(db === 'connected' ? 200 : 503).json({ status: db === 'connected' ? 'ok' : 'degraded', db })
+})
 
 langnestServer.get('/',(req,res)=>{
     res.send("Welcome to Langnest Server")
 })
+
+langnestServer.use(router)
+langnestServer.use(notFound)
+langnestServer.use(errorHandler)
 
 //listen to PORT
 
 const io = new Server(server, {
     pingTimeout: 60000,
     cors: {
-        origin: "http://localhost:5173", // frontend URL
+        origin: allowedOrigins,
         credentials: true
     }
 })
@@ -89,10 +134,22 @@ io.on("connection", (socket) => {
 });
 
 
-const PORT =  3000 || process.env.PORT
+const PORT = process.env.PORT || 3000
  //process.env.PORT changes to PORT changed at deployment time
 
 server.listen(PORT,()=>{
     console.log(`Langnest Server Running on PORT ${PORT}`);
-    
 })
+
+// Graceful shutdown (hosts send SIGTERM on deploy/restart)
+const shutdown = (signal) => {
+    console.log(`${signal} received, shutting down`)
+    io.close()
+    server.close(async () => {
+        await mongoose.connection.close().catch(() => {})
+        process.exit(0)
+    })
+    setTimeout(() => process.exit(1), 10000).unref()
+}
+process.on('SIGTERM', () => shutdown('SIGTERM'))
+process.on('SIGINT', () => shutdown('SIGINT'))

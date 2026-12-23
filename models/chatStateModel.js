@@ -14,7 +14,8 @@ const chatStateSchema = mongoose.Schema({
   unreadCount: { type: Number, default: 0 },
   isPinned: { type: Boolean, default: false },
   isHidden: { type: Boolean, default: false },
-  lastReadAt: { type: Date }
+  lastReadAt: { type: Date },
+  clearedAt: { type: Date }
 }, { timestamps: true })
 
 chatStateSchema.index({ chatId: 1, userId: 1 }, { unique: true })

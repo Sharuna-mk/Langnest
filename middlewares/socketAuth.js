@@ -1,7 +1,7 @@
-const jwt = require("jsonwebtoken");
+const { verifyToken } = require("../utils/auth");
 
 module.exports = (io) => {
-  io.use((socket, next) => {
+  io.use(async (socket, next) => {
     const token = socket.handshake.auth?.token;
 
     if (!token) {
@@ -9,13 +9,12 @@ module.exports = (io) => {
     }
 
     try {
-      const decoded = jwt.verify(token, process.env.JWTKEY);
-      if (!decoded.id) return next(new Error('Invalid token'));
+      const decoded = await verifyToken(token);
       socket.user = decoded;
       socket.join(decoded.id); // user room
       next();
     } catch (err) {
-      next(new Error("Invalid token"));
+      next(new Error(err.status === 401 ? err.message : "Invalid token"));
     }
   });
 };

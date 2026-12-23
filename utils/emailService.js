@@ -44,7 +44,7 @@ const sendPasswordResetEmail = async (toEmail, resetToken) => {
               <h2 style="margin:0 0 12px;font-size:18px;font-weight:600;color:#ffffff;">Reset your password</h2>
               <p style="margin:0 0 24px;font-size:14px;color:#8b949e;line-height:1.6;">
                 We received a request to reset the password for your LangNest account.
-                Click the button below to choose a new password. This link expires in <strong style="color:#c9d1d9;">10 minutes</strong>.
+                Click the button below to choose a new password. This link expires in <strong style="color:#c9d1d9;">1 hour</strong>.
               </p>
 
               <a href="${resetUrl}"

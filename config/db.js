@@ -16,10 +16,10 @@ if (configuredDnsServers?.length) {
 }
 
 //mongoose connection
-mongoose.connect(process.env.DBCONNECTIONSTRING).then(res => {
+mongoose.connect(process.env.DBCONNECTIONSTRING).then(() => {
     console.log('MongoDB started...');
-
 }).catch(err => {
-    console.log('Error' + err);
-
+    // Running without a database only produces confusing errors, so stop and let the host restart us
+    console.error('MongoDB connection failed:', err);
+    process.exit(1);
 })

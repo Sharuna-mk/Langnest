@@ -49,6 +49,13 @@ const mongoose = require('mongoose')
         type: Boolean,
         default: false
     },
+    edited: {
+        type: Boolean,
+        default: false
+    },
+    editedAt: {
+        type: Date
+    },
     seen:{
         type:Boolean,
         default:false

@@ -33,6 +33,18 @@ const postSchema = mongoose.Schema({
         type:String,
         required: false
     },
+    // Everything attached to the post. imageUrl/videoUrl above stay filled in for older screens.
+    attachments: [{
+        _id: false,
+        url: String,
+        publicId: String,
+        type: { type: String, enum: ['image', 'video', 'document', 'code'], required: true },
+        name: String,
+        size: Number,
+        mimeType: String,
+        language: String,
+        content: String
+    }],
     likes: [{
         type: mongoose.Schema.Types.ObjectId,
         ref:'User'

@@ -129,7 +129,11 @@ exports.updateAdmin = async (req, res) => {
     );
     res.status(200).json({ message: "Updated Successfully", updatedAdmin });
   } catch (error) {
-    res.status(500).json(error);
+    console.error('updateAdmin failed:', error);
+    res.status(500).json({ message: 'Could not update the profile' });
+  } finally {
+    // the upload was only staged on disk; Cloudinary holds the real copy
+    if (req.file?.path) require('fs').unlink(req.file.path, () => {});
   }
 };
 

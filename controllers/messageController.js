@@ -5,6 +5,8 @@ const mongoose = require('mongoose')
 const { getIO } = require('../config/socketManager')
 const cloudinary = require('../config/cloudinary')
 const ChatState = require('../models/chatStateModel')
+const Block = require('../models/blockModel')
+const { canMessage, canEditMessage, MAX_EDIT_LENGTH } = require('../utils/chatPermissions')
 
 const uploadMessageAttachment = (file) => new Promise((resolve, reject) => {
   const isImage = file.mimetype.startsWith('image/')
@@ -113,6 +115,17 @@ exports.sendMessage = async (req, res) => {
     const chat = await Chat.findOne({ _id: chatId, users: senderId })
     if (!chat) return res.status(403).json({ message: 'You are not a member of this chat' })
 
+    // blocking stops 1:1 messages in both directions; groups are not affected
+    if (!chat.isGroupChat) {
+      const otherId = chat.users.find((userId) => String(userId) !== String(senderId))
+      const blocks = await Block.find({
+        $or: [{ blocker: senderId, blocked: otherId }, { blocker: otherId, blocked: senderId }]
+      }).select('blocker blocked').lean()
+      if (!canMessage(blocks, senderId, otherId)) {
+        return res.status(403).json({ message: "You can't reply to this conversation" })
+      }
+    }
+
     if (replyToId && !mongoose.isValidObjectId(replyToId)) {
       return res.status(400).json({ message: 'Invalid reply target' })
     }
@@ -170,7 +183,11 @@ exports.fetchMessages = async (req, res) => {
     const chat = await Chat.findOne({ _id: chatId, users: req.payload.id }).select('pinnedMessages')
     if (!chat) return res.status(403).json({ message: 'You are not a member of this chat' })
 
-    const messages = await Message.find({ chat: chatId })
+    const state = await ChatState.findOne({ chatId, userId: req.payload.id }).select('clearedAt').lean()
+    const filter = { chat: chatId }
+    if (state?.clearedAt) filter.createdAt = { $gt: state.clearedAt }
+
+    const messages = await Message.find(filter)
       .populate('senderId', 'username profile')
       .populate({ path: 'replyTo', populate: { path: 'senderId', select: 'username profile' } })
       .sort({ createdAt: 1 })
@@ -183,6 +200,41 @@ exports.fetchMessages = async (req, res) => {
     return res.status(500).json({ message: error.message })
   }
 
+}
+
+exports.editMessage = async (req, res) => {
+  const { messageId } = req.params
+  const content = typeof req.body?.content === 'string' ? req.body.content.trim() : ''
+  if (!mongoose.isValidObjectId(messageId)) return res.status(400).json({ message: 'Invalid message ID' })
+  if (!content) return res.status(400).json({ message: 'A message cannot be empty' })
+  if (content.length > MAX_EDIT_LENGTH) return res.status(400).json({ message: `Messages can be up to ${MAX_EDIT_LENGTH} characters` })
+
+  try {
+    const message = await Message.findById(messageId)
+    const verdict = canEditMessage(message, req.payload.id)
+    if (!verdict.ok) return res.status(verdict.status).json({ message: verdict.message })
+    if (!await Chat.exists({ _id: message.chat, users: req.payload.id })) {
+      return res.status(403).json({ message: 'You are not a member of this chat' })
+    }
+
+    message.content = content
+    message.edited = true
+    message.editedAt = new Date()
+    await message.save()
+
+    // only the changed fields, so populated fields (sender, reply) on other clients stay intact
+    const update = {
+      _id: message._id,
+      chat: message.chat,
+      content: message.content,
+      edited: true,
+      editedAt: message.editedAt
+    }
+    getIO()?.to(String(message.chat)).emit('message-updated', { message: update })
+    return res.status(200).json(update)
+  } catch (error) {
+    return res.status(500).json({ message: error.message })
+  }
 }
 
 exports.setMessageReaction = async (req, res) => {
